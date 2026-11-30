@@ -97,10 +97,21 @@ h+='<details class="lim"><summary>What ActiCheck does not cover</summary>'+((R.g
 if(!R.reviewed)h+='<p class="why" style="margin-top:12px">Rules v'+R.version+' have not been reviewed by a doctor yet. Labels show how well the findings fit, not a probability.</p>';
 $("dxs").innerHTML=h;updQR();document.querySelectorAll("#dxs .demo").forEach(function(b){ACTI_DEMOS.mount(b,b.dataset.t)});if(last)last.chk=found.join("; ")}
 
+
+/* Motion rules: animate when it helps, and less the more a doctor uses the app. */
+var RM=!!(window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches),USES=0,PSV=0,EZ="cubic-bezier(.2,.9,.3,1)";
+try{USES=+localStorage.getItem("acticheck_uses")||0}catch(e){}
+function quiet(){return RM||USES>5}
+function xfade(el){if(!el||RM||!el.animate)return;el.animate([{opacity:0,filter:"blur(4px)",transform:"scale(.7)"},{opacity:1,filter:"blur(0)",transform:"scale(1)"}],{duration:220,easing:EZ})}
+function pulseSaved(){var n=Date.now();if(n-PSV<3000)return;PSV=n;var c=document.getElementById("svchip");if(!c){c=document.createElement("div");c.id="svchip";c.setAttribute("role","status");c.innerHTML='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg><span>Saved on this phone</span>';document.body.appendChild(c)}
+c.classList.remove("on","q","pu");void c.offsetWidth;c.classList.add("on");if(quiet())c.classList.add("q");else c.classList.add("pu");clearTimeout(c._t);c._t=setTimeout(function(){c.classList.remove("on")},quiet()?900:1500)}
+function revealIn(p){if(!p.animate)return;var els=p.querySelectorAll(".ipc,.ipgt,.ipgs"),i=0;els.forEach(function(e){e.animate([{clipPath:"inset(0 0 100% 0)",opacity:.4},{clipPath:"inset(0 0 0 0)",opacity:1}],{duration:220,delay:Math.min(i,6)*25,easing:EZ,fill:"backwards"});i++});
+var b=p.querySelector(".bar i");if(b)b.animate([{clipPath:"inset(0 100% 0 0)"},{clipPath:"inset(0 0 0 0)"}],{duration:380,delay:60,easing:EZ,fill:"backwards"})}
+function scrimFlash(){var s=document.createElement("div");s.className="ipscrim";document.body.appendChild(s);s.animate([{opacity:0},{opacity:1},{opacity:0}],{duration:360,easing:"ease-out"}).onfinish=function(){s.remove()}}
 /* Illness page: tap an illness to open a full page with why, source, exam with demos, tests and limits. */
 var IPO=null;
 function rowFor(n){var rows=ST.top.map(function(r){return{r:r,s:score(r)}}).sort(function(a,b){return b.s-a.s}),max=Math.max.apply(null,rows.map(function(x){return x.s}).concat([1])),f=null;rows.forEach(function(x){if(x.r.d.n===n)f=x});return f?{x:f,max:max}:null}
-function renderPage(){var p=$("illpg");if(!p)return;if(!ST||!ST.page){p.hidden=true;return}var o=rowFor(ST.page);if(!o){p.hidden=true;ST.page=null;return}
+function renderPage(rv){var p=$("illpg");if(!p)return;if(!ST||!ST.page){p.hidden=true;return}var o=rowFor(ST.page);if(!o){p.hidden=true;ST.page=null;return}
 var x=o.x,r=x.r,d=r.d,a=ST.adj[d.n]||{},low=x.s<R.threshold,lab=low?"Less likely now":(x.s>=0.75*o.max?"Most consistent":"Also consider"),h="";
 var keep=p.scrollTop;
 var pend=/^Pending/.test(d.source||"");
@@ -121,15 +132,26 @@ if(!d.tests.length)h+='<p class="why">No tests needed.</p>';h+='</div>';
 var rr="";d.tests.forEach(function(t){var rt=R.results&&R.results[t];if(ST.avail[t]&&rt&&rt.outs){var v=ST.tr[t],nt=rt.noscore?"Recorded in the file. It does not change the list yet.":(rt.note||"");rr+='<div class="it"><div class="itt">'+esc(R.tests[t])+(nt?'<small>'+esc(nt)+'</small>':"")+'</div><div class="seg" role="group" aria-label="'+esc(R.tests[t])+' result">'+rt.outs.map(function(q,k){return'<button data-t="'+t+'" data-o="'+k+'" aria-pressed="'+(v===k)+'" class="'+(v===k?"on":"")+'">'+esc(q.l)+'</button>'}).join("")+'</div></div>'}});
 if(rr)h+='<div class="ipc"><div class="ckh">Record test results</div><p class="why" style="margin:0 0 4px">Tap what the test showed and the list updates. These effects are drafts and have not been reviewed by a doctor yet.</p>'+rr+'</div>';
 h+='<div class="ipc"><div class="ckh">What this can miss</div><ul>'+(R.limits||[]).map(function(g){return"<li>"+esc(g)+"</li>"}).join("")+'</ul></div>';
-h+='<button class="b b2 ipgb2" type="button">Back to the list</button></div></div>';
-p.innerHTML=h;p.hidden=false;p.scrollTop=keep;p.querySelectorAll(".demo").forEach(function(b){ACTI_DEMOS.mount(b,b.dataset.t)})}
-function openPage(n,from){if(!ST)return;IPO=from||null;ST.page=n;var d=null;ST.top.forEach(function(r){if(r.d.n===n)d=r.d});if(d){var ex=R.checks[n]||[];for(var i=0;i<ex.length;i++){var dk=n+"|e"+i;if(window.ACTI_DEMOS&&ACTI_DEMOS.has(ex[i][0])){if(ST.dm[dk]===undefined)ST.dm[dk]=true;break}}}
-var p=$("illpg");renderPage();p.scrollTop=0;var b=$("illpgx");if(b)b.focus()}
-function closePage(){if(!ST)return;var n=ST.page;ST.page=null;$("illpg").hidden=true;renderDx();var t=document.querySelector('#dxs .dx[data-n="'+(window.CSS&&CSS.escape?CSS.escape(n):n)+'"] .dxh');if(t)t.focus()}
+h+='</div></div><div class="ipbar"><button class="ipgb ipgb2" type="button">&#8249; List</button>'+(ST.top.length>1?'<button class="ipgb ipnx" type="button">Next illness &#8250;</button>':'')+'</div>';
+p.innerHTML=h;p.hidden=false;p.scrollTop=keep;p.querySelectorAll(".demo").forEach(function(b){ACTI_DEMOS.mount(b,b.dataset.t)});if(rv&&!quiet())revealIn(p)}
+function openPage(n,from){if(!ST)return;IPO=from||null;ST.page=n;var d=null;ST.top.forEach(function(r){if(r.d.n===n)d=r.d});USES++;try{localStorage.setItem("acticheck_uses",String(USES))}catch(e){}
+if(d&&!quiet()){var ex=R.checks[n]||[];for(var i=0;i<ex.length;i++){var dk=n+"|e"+i;if(window.ACTI_DEMOS&&ACTI_DEMOS.has(ex[i][0])){if(ST.dm[dk]===undefined)ST.dm[dk]=true;break}}}
+var card=from&&from.closest(".dx"),rc=card&&card.getBoundingClientRect(),p=$("illpg");renderPage(true);p.scrollTop=0;
+if(rc&&!quiet()&&p.animate){var W=innerWidth,H=innerHeight;scrimFlash();p.animate([{clipPath:"inset("+rc.top+"px "+(W-rc.right)+"px "+(H-rc.bottom)+"px "+rc.left+"px round 22px)"},{clipPath:"inset(0px 0px 0px 0px round 0px)"}],{duration:320,easing:EZ})}
+var b=$("illpgx");if(b)b.focus({preventScroll:true})}
+function nextPage(){if(!ST||!ST.page)return;var rows=ST.top.map(function(r){return{n:r.d.n,s:score(r)}}).sort(function(a,b){return b.s-a.s}),i=rows.map(function(x){return x.n}).indexOf(ST.page);if(i<0)return;ST.page=rows[(i+1)%rows.length].n;renderPage(true);$("illpg").scrollTop=0}
+function closePage(){if(!ST)return;var n=ST.page,p=$("illpg"),sel='#dxs .dx[data-n="'+(window.CSS&&CSS.escape?CSS.escape(n):n)+'"]',card=document.querySelector(sel),rc=card&&card.getBoundingClientRect();
+var done=function(){ST.page=null;p.hidden=true;renderDx();var t=document.querySelector(sel+" .dxh");if(t)t.focus({preventScroll:true})};
+if(rc&&!quiet()&&p.animate&&rc.bottom>0&&rc.top<innerHeight){var W=innerWidth,H=innerHeight,an=p.animate([{clipPath:"inset(0px 0px 0px 0px round 0px)"},{clipPath:"inset("+rc.top+"px "+(W-rc.right)+"px "+(H-rc.bottom)+"px "+rc.left+"px round 22px)"}],{duration:240,easing:EZ,fill:"forwards"});an.onfinish=function(){an.cancel();done()}}else done()}
 (function(){var p=document.createElement("div");p.className="ipg";p.id="illpg";p.hidden=true;p.setAttribute("role","dialog");p.setAttribute("aria-modal","true");p.setAttribute("aria-label","Illness page");document.body.appendChild(p);
-p.addEventListener("click",function(e){if(!ST)return;if(e.target.closest(".ipgb,.ipgb2")){closePage();return}var dm=e.target.closest(".dm"),sg=e.target.closest(".seg button");
-if(dm){ST.dm[dm.dataset.dk]=!ST.dm[dm.dataset.dk];renderPage();return}
+p.addEventListener("click",function(e){if(!ST)return;if(e.target.closest(".ipnx")){nextPage();return}if(e.target.closest(".ipgb,.ipgb2")){closePage();return}var dm=e.target.closest(".dm"),sg=e.target.closest(".seg button");
+if(dm){var dk=dm.dataset.dk;ST.dm[dk]=!ST.dm[dk];renderPage();p.querySelectorAll(".dm").forEach(function(x){if(x.dataset.dk===dk)xfade(x)});return}
 if(sg){if(sg.dataset.o!==undefined){var t=sg.dataset.t,o=+sg.dataset.o;if(ST.tr[t]===o)delete ST.tr[t];else ST.tr[t]=o;renderTR()}else{var n=sg.closest(".dx").dataset.n,id=sg.dataset.id,v=+sg.dataset.a,a=ST.adj[n]=ST.adj[n]||{};if(a[id]===v)delete a[id];else a[id]=v}renderDx();renderPage();saveFile()}});
+
+if(!/iP(hone|ad|od)/.test(navigator.userAgent)&&!RM){var y0=0,top0=false,bot0=false,pc=null;
+p.addEventListener("touchstart",function(e){pc=document.getElementById("illpgc");y0=e.touches[0].clientY;top0=p.scrollTop<=0;bot0=p.scrollTop+p.clientHeight>=p.scrollHeight-1;if(pc)pc.style.transition="none"},{passive:true});
+p.addEventListener("touchmove",function(e){if(!pc)return;var dy=e.touches[0].clientY-y0;if((top0&&dy>0)||(bot0&&dy<0)){pc.style.transform="translateY("+(Math.sign(dy)*Math.min(70,Math.abs(dy)*.4))+"px)";if(e.cancelable)e.preventDefault()}},{passive:false});
+var spring=function(){if(!pc)return;pc.style.transition="transform .45s cubic-bezier(.2,1.4,.4,1)";pc.style.transform=""};p.addEventListener("touchend",spring,{passive:true});p.addEventListener("touchcancel",spring,{passive:true})}
 document.addEventListener("keydown",function(e){if(e.key==="Escape"&&!p.hidden)closePage()})})();
 $("dxs").addEventListener("click",function(e){if(!ST)return;var sg=e.target.closest(".seg button"),hd=e.target.closest(".dxh"),dm=e.target.closest(".dm");
 if(dm){ST.dm[dm.dataset.dk]=!ST.dm[dm.dataset.dk];renderDx()}else if(sg){var n=sg.closest(".dx").dataset.n,id=sg.dataset.id,v=+sg.dataset.a,a=ST.adj[n]=ST.adj[n]||{};if(a[id]===v)delete a[id];else a[id]=v;renderDx();saveFile()}
@@ -171,7 +193,7 @@ $("qrwa").onclick=function(){if(ST&&ST.code)window.open("https://wa.me/?text="+e
 
 // files
 function fstore(){try{return JSON.parse(localStorage.getItem("acticheck_files")||"[]")}catch(e){return[]}}
-function saveFile(){if(!$("fname").value.trim())return;if(!CID)CID=newId();var d=gather(),a=fstore(),r={id:CID,t:Date.now(),st:(d.fi&&d.fi!=="Not confirmed yet")?"Confirmed":"Draft",d:d},i=a.map(function(x){return x.id}).indexOf(CID);if(i<0)a.push(r);else a[i]=r;try{localStorage.setItem("acticheck_files",JSON.stringify(a))}catch(e){}renderFiles()}
+function saveFile(){if(!$("fname").value.trim())return;if(!CID)CID=newId();var d=gather(),a=fstore(),r={id:CID,t:Date.now(),st:(d.fi&&d.fi!=="Not confirmed yet")?"Confirmed":"Draft",d:d},i=a.map(function(x){return x.id}).indexOf(CID);if(i<0)a.push(r);else a[i]=r;try{localStorage.setItem("acticheck_files",JSON.stringify(a))}catch(e){}renderFiles();pulseSaved()}
 function renderFiles(){var q=$("fsearch").value.toLowerCase(),a=fstore().filter(function(r){return(FIL==="all"||r.st===FIL)&&(!q||(r.d.n||"").toLowerCase().indexOf(q)>-1)}).sort(function(x,y){return y.t-x.t}),h="";
 if(!a.length)h='<p class="ew">'+(q||FIL!=="all"?"No cases match.":"No cases yet. Tap New case to start.")+'</p>';
 a.forEach(function(r){var d=r.d;h+='<button class="fc" data-id="'+esc(r.id)+'"><div class="fct"><span>'+esc(d.n)+'</span><span class="st'+(r.st==="Confirmed"?" cf":"")+'">'+r.st+'</span></div><div class="fcs">'+(d.w?esc(d.w)+" \u00b7 ":"")+({adult:"Adult",child:"Child",infant:"Infant"}[d.a]||"Age not set")+" \u00b7 "+(d.s||[]).length+" symptoms"+(d.pn?" \u00b7 "+d.pn+" photos":"")+(d.fi?" \u00b7 "+esc(d.fi):"")+'</div><div class="fcs">'+new Date(r.t).toLocaleString([],{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})+'</div></button><button class="fx" data-del="'+esc(r.id)+'">Delete file</button>'});
@@ -188,7 +210,7 @@ document.querySelector("#tool").addEventListener("input",later);document.querySe
 function peek(top){var p=$("peek");if(!top.length){p.hidden=true;return}top=top.slice().sort(function(x,y){return y.sc-x.sc}).slice(0,2);p.hidden=false;p.innerHTML='<div class="pkh">Leaning toward so far<span>updates as you tap</span></div>'+top.map(function(r,i){return'<div class="pkr"><b>'+r.d.n+'</b><span class="lp">'+(i?"Also consider":"Most consistent")+'</span></div>'}).join("")}
 function peekNow(){if(!$("age").value||!Object.keys(sel("sym")).length){$("peek").hidden=true;return}DRY=true;try{$("run").onclick()}finally{DRY=false}}
 var SV=function(p){return'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+p+'</svg>'},TI={light:SV('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/>'),dark:SV('<path d="M20 14.5A8 8 0 019.5 4 8 8 0 1020 14.5z"/>'),auto:SV('<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 010 16z" fill="currentColor"/>')};var TH=["light","dark","auto"];function setTheme(t){try{localStorage.setItem("acticheck_theme",t)}catch(e){}if(t==="auto")document.documentElement.removeAttribute("data-theme");else document.documentElement.setAttribute("data-theme",t);$("theme").innerHTML=TI[t];$("theme").setAttribute("aria-label","Appearance: "+t+". Tap to switch light, dark or auto.");$("theme").title="Appearance: "+t}
-var cur="light";try{cur=localStorage.getItem("acticheck_theme")||"light"}catch(e){}setTheme(cur);$("theme").onclick=function(){cur=TH[(TH.indexOf(cur)+1)%3];setTheme(cur)};window.__setTheme=function(t){cur=t;setTheme(t)};
+var cur="light";try{cur=localStorage.getItem("acticheck_theme")||"light"}catch(e){}setTheme(cur);$("theme").onclick=function(){cur=TH[(TH.indexOf(cur)+1)%3];setTheme(cur);xfade($("theme").firstElementChild)};window.__setTheme=function(t){cur=t;setTheme(t)};
 renderFiles();
 function applyCase(c){var sb=$("scb");if(sb)sb.hidden=true;RPN=c.pn||0;PHFOR=null;FREEZE=true;REV=c.rv||0;TS=c.ts||0;document.querySelectorAll("#sym input,#ctx input,#tst input").forEach(function(i){i.checked=false});
 (c.s||[]).forEach(function(k){var e=document.querySelector('#sym input[data-k="'+k+'"]');if(e)e.checked=true});
@@ -345,9 +367,9 @@ function renderRecent(){var a=fstore().sort(function(x,y){return y.t-x.t}),n=$("
 $("hrec").addEventListener("click",function(e){var c=e.target.closest(".fc[data-id]");if(!c)return;var r=fstore().filter(function(x){return x.id===c.dataset.id})[0];if(r){document.body.classList.remove("onhome");applyCase(r.d)}});
 document.querySelectorAll(".fchip").forEach(function(b){b.onclick=function(){FIL=b.dataset.f;document.querySelectorAll(".fchip").forEach(function(x){var on=x===b;x.classList.toggle("on",on);x.setAttribute("aria-pressed",on)});renderFiles()}});
 // what's new
-var WN="0.9";function wnDot(){var s="";try{s=localStorage.getItem("acticheck_wn")||""}catch(e){}$("wndot").hidden=s===WN}
+var WN="1.0";function wnDot(){var s="";try{s=localStorage.getItem("acticheck_wn")||""}catch(e){}$("wndot").hidden=s===WN}
 (function(){var d=document.createElement("div");d.className="wns";d.id="wns";d.hidden=true;d.setAttribute("role","dialog");d.setAttribute("aria-modal","true");d.setAttribute("aria-label","What's new");
-d.innerHTML='<div class="wnc"><small>VERSION '+WN+'</small><h2>What\'s new</h2><div class="wnl"><div><b>A page for each illness</b><span>Tap an illness to see why it is suggested, its source, the exam with demos, tests and what it can miss.</span></div><div><b>New exam demos</b><span>Every exam demo is redrawn with a full patient, a clear result and step bars you can tap.</span></div><div><b>Sources and review status</b><span>Each illness now shows where it comes from and whether a doctor has reviewed it.</span></div><div><b>What it does not cover</b><span>A plain list of the gaps and what ActiCheck will not guess at.</span></div></div><button class="b b1" id="wnx" type="button">Got it<i>&#8594;</i></button></div>';document.body.appendChild(d);
+d.innerHTML='<div class="wnc"><small>VERSION '+WN+'</small><h2>What\'s new</h2><div class="wnl"><div><b>Quicker and calmer</b><span>Bigger buttons, a Next illness button, and a quiet tick when a case saves. After a few cases the app stops animating transitions.</span></div><div><b>A page for each illness</b><span>Tap an illness to see why it is suggested, its source, the exam with demos, tests and what it can miss.</span></div><div><b>New exam demos</b><span>Every exam demo is redrawn with a full patient, a clear result and step bars you can tap.</span></div><div><b>Sources and review status</b><span>Each illness now shows where it comes from and whether a doctor has reviewed it.</span></div><div><b>What it does not cover</b><span>A plain list of the gaps and what ActiCheck will not guess at.</span></div></div><button class="b b1" id="wnx" type="button">Got it<i>&#8594;</i></button></div>';document.body.appendChild(d);
 $("wn").onclick=function(){d.hidden=false;$("wnx").focus()};$("wnx").onclick=function(){d.hidden=true;try{localStorage.setItem("acticheck_wn",WN)}catch(e){}wnDot();$("wn").focus()};d.addEventListener("click",function(e){if(e.target===d)$("wnx").click()});document.addEventListener("keydown",function(e){if(e.key==="Escape"&&!d.hidden)$("wnx").click()});wnDot();
-if($("verline"))$("verline").textContent="ActiCheck v0.9 \u00b7 Rules v"+R.version})();
+if($("verline"))$("verline").textContent="ActiCheck v1.0 \u00b7 Rules v"+R.version})();
 })();
