@@ -30,10 +30,12 @@ flags:[
 {name:"Fever in pregnancy",msg:"Malaria in pregnancy is dangerous. Test and treat early.",tests:["rdt"],when:[["preg","chills"],["preg","fever"]]},
 {name:"Known HIV",msg:"Widen the list. TB and other opportunistic infections are more likely.",tests:["sputum","cxr"],when:[["hiv"]]}
 ],
+gaps:["Peripheral vascular disease","Deep vein thrombosis","Pelvic inflammatory disease","Burns and injury","Severe malaria as its own illness"],
+limits:["Symptoms do not always point to one illness. For example, malaria can happen without fever, so a missing symptom is never treated as proof.","ActiCheck never fills in a field for you. You choose every answer.","It suggests possibilities and tests. It does not give a final diagnosis."],
 conditions:[
-{n:"Sciatica",cat:"Back",base:0,w:{back:2,leg:4},excludes:["bladder"],bonus:[{if:["preg"],add:1}],why:"Back pain travelling down the leg. Confirm with the straight leg raise and nerve checks.",tests:["spinexr"],source:"Pending guideline reference"},
+{n:"Sciatica",cat:"Back",base:0,w:{back:2,leg:4},excludes:["bladder"],bonus:[{if:["preg"],add:1}],why:"Back pain travelling down the leg. Confirm with the straight leg raise and nerve checks.",tests:["spinexr"],source:"NICE NG59, low back pain and sciatica (updated 2020). Section to confirm."},
 {n:"Mechanical low back pain",cat:"Back",base:0,w:{back:4},excludes:["bladder","fever"],why:"Back pain that stays in the back and changes with movement.",tests:[],source:"Pending guideline reference"},
-{n:"Malaria",cat:"Fever",requires:["fever"],base:2,w:{chills:3,head:2,vomit:1,sweat:1,seiz:1},bonus:[{if:["preg"],add:1}],why:"Fever with chills and headache is the classic picture in endemic areas.",tests:["rdt","fbc"],source:"Pending guideline reference"},
+{n:"Malaria",cat:"Fever",requires:["fever"],base:2,w:{chills:3,head:2,vomit:1,sweat:1,seiz:1},bonus:[{if:["preg"],add:1}],why:"Fever with chills and headache is the classic picture in endemic areas.",tests:["rdt","fbc"],source:"Nigeria national malaria guidelines, 4th edition (2020). Section to confirm."},
 {n:"Typhoid fever",cat:"Fever",requires:["fever"],base:1,w:{abd:2,head:1,diar:1,vomit:1},dur:["mid"],why:"Prolonged fever with abdominal symptoms.",tests:["widal","bc","fbc"],source:"Pending guideline reference"},
 {n:"Urinary tract infection",cat:"Fever",base:0,w:{urine:4,abd:1,vomit:1,chills:1,fever:1},bonus:[{if:["preg"],add:1},{if:["age:child"],add:1},{if:["age:infant"],add:1}],why:"Urinary symptoms, often with fever. Often missed in children and pregnancy.",tests:["ua"],source:"Pending guideline reference"},
 {n:"Pneumonia",cat:"Breathing",base:0,w:{cough:3,breath:3,chills:1,fever:1},bonus:[{if:["v:tachypnea"],add:2},{if:["v:hypox"],add:2}],why:"Cough with fast breathing and fever.",tests:["cxr","fbc"],source:"Pending guideline reference"},

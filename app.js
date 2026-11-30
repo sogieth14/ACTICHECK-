@@ -79,10 +79,11 @@ function resn(n){var RS=R.results||{},out=[],net=0;Object.keys(ST.tr).forEach(fu
 function renderTR(){var b=$("trs");if(!b)return;if(!ST||!ST.need){b.hidden=true;return}var RS=R.results||{},h="",k;for(k in ST.need){if(ST.avail[k]&&RS[k]&&RS[k].outs){var rt=RS[k],v=ST.tr[k],nt=rt.noscore?"Recorded in the file. It does not change the list yet.":(rt.note||"");h+='<div class="it"><div class="itt">'+esc(R.tests[k])+(nt?'<small>'+esc(nt)+'</small>':"")+'</div><div class="seg" role="group" aria-label="'+esc(R.tests[k])+' result">'+rt.outs.map(function(o,i){return '<button data-t="'+k+'" data-o="'+i+'" aria-pressed="'+(v===i)+'" class="'+(v===i?"on":"")+'">'+esc(o.l)+'</button>'}).join("")+'</div></div>'}}
 b.hidden=!h;b.innerHTML=h?'<div class="ckh">Record test results</div><p class="why" style="margin:0 0 4px">Tap what the test showed and the list above updates. These effects are drafts and have not been reviewed by a doctor yet.</p>'+h:""}
 function renderDx(){
+var ip0=$("illpg");if(ip0&&!ST.page)ip0.hidden=true;
 var rows=ST.top.map(function(r){return{r:r,s:score(r)}}).sort(function(a,b){return b.s-a.s}),max=Math.max.apply(null,rows.map(function(x){return x.s}).concat([1])),h="",found=[];
 if(!rows.length)h='<p class="why">Not enough to rank anything. Add symptoms or vitals, or consider causes outside these rules.</p>';
-rows.forEach(function(x){var r=x.r,d=r.d,a=ST.adj[d.n]||{},open=ST.open[d.n],low=x.s<R.threshold,lab=low?"Less likely now":(x.s>=0.75*max?"Most consistent":"Also consider");
-h+='<div class="dx'+(low?" low":"")+'" data-n="'+d.n+'"><button class="dxh" aria-expanded="'+!!open+'"><span class="top"><span>'+esc(d.n)+'</span><span class="lp">'+lab+'</span></span><span class="cat">'+d.cat+(open?" · tap to close":" · tap to examine and test")+'</span></button><div class="bar"><i style="width:'+Math.max(4,Math.round(Math.max(x.s,0)/max*100))+'%"></i></div><div class="why">'+d.why+(r.hits.length?" Matches: "+r.hits.join(", ")+".":"")+'</div>';var rsn=resn(d.n);if(rsn.t)h+='<div class="why rsn '+(rsn.s>0?"up":rsn.s<0?"dn":"")+'">'+(rsn.s>0?"&#9650; ":rsn.s<0?"&#9660; ":"")+esc(rsn.t)+'</div>';
+rows.forEach(function(x){var r=x.r,d=r.d,a=ST.adj[d.n]||{},open=false,low=x.s<R.threshold,lab=low?"Less likely now":(x.s>=0.75*max?"Most consistent":"Also consider");
+h+='<div class="dx'+(low?" low":"")+'" data-n="'+d.n+'"><button class="dxh" aria-haspopup="dialog"><span class="top"><span>'+esc(d.n)+'</span><span class="lp">'+lab+'</span></span><span class="cat">'+d.cat+" · tap to open the page"+'</span></button><div class="bar"><i style="width:'+Math.max(4,Math.round(Math.max(x.s,0)/max*100))+'%"></i></div><div class="why">'+d.why+(r.hits.length?" Matches: "+r.hits.join(", ")+".":"")+'</div><div class="src"><span class="'+(/^Pending/.test(d.source||"")?"sp":"")+'">Source: '+esc(/^Pending/.test(d.source||"")?"not added yet":(d.source||"not added yet"))+'</span><b>'+(R.reviewed?"Doctor reviewed":"Doctor review pending")+'</b></div>';var rsn=resn(d.n);if(rsn.t)h+='<div class="why rsn '+(rsn.s>0?"up":rsn.s<0?"dn":"")+'">'+(rsn.s>0?"&#9650; ":rsn.s<0?"&#9660; ":"")+esc(rsn.t)+'</div>';
 (R.checks[d.n]||[]).forEach(function(it,i){if(it[3]&&a["e"+i]===1)h+='<div class="flag"><b>Urgent</b><span class="why">'+it[3]+'</span></div>'});
 if(open){h+='<div class="ck"><div class="ckh">Examine</div>';
 (R.checks[d.n]||[]).forEach(function(it,i){h+=item("e"+i,it[0],it[1],a["e"+i],false,d.n)});
@@ -92,11 +93,47 @@ if(!d.tests.length)h+='<p class="why">No tests needed.</p>';h+='</div>'}
 h+='</div>';
 (R.checks[d.n]||[]).forEach(function(it,i){if(a["e"+i])found.push(d.n+": "+it[0]+" "+(a["e"+i]===1?"yes":"no"))});
 d.tests.forEach(function(t,i){if(a["t"+i]&&ST.tr[t]==null)found.push(d.n+": "+R.tests[t]+" "+(a["t"+i]===1?"positive":"negative"))})});Object.keys(ST.tr).forEach(function(t){var o=R.results[t]&&R.results[t].outs[ST.tr[t]];if(o)found.push("Test result: "+R.tests[t]+" "+o.l)});
+h+='<details class="lim"><summary>What ActiCheck does not cover</summary>'+((R.gaps||[]).length?'<div class="ckh">Not covered yet</div><ul>'+R.gaps.map(function(g){return"<li>"+esc(g)+"</li>"}).join("")+"</ul>":"")+'<div class="ckh">What it will not guess at</div><ul>'+(R.limits||[]).map(function(g){return"<li>"+esc(g)+"</li>"}).join("")+'</ul></details>';
 if(!R.reviewed)h+='<p class="why" style="margin-top:12px">Rules v'+R.version+' have not been reviewed by a doctor yet. Labels show how well the findings fit, not a probability.</p>';
 $("dxs").innerHTML=h;updQR();document.querySelectorAll("#dxs .demo").forEach(function(b){ACTI_DEMOS.mount(b,b.dataset.t)});if(last)last.chk=found.join("; ")}
+
+/* Illness page: tap an illness to open a full page with why, source, exam with demos, tests and limits. */
+var IPO=null;
+function rowFor(n){var rows=ST.top.map(function(r){return{r:r,s:score(r)}}).sort(function(a,b){return b.s-a.s}),max=Math.max.apply(null,rows.map(function(x){return x.s}).concat([1])),f=null;rows.forEach(function(x){if(x.r.d.n===n)f=x});return f?{x:f,max:max}:null}
+function renderPage(){var p=$("illpg");if(!p)return;if(!ST||!ST.page){p.hidden=true;return}var o=rowFor(ST.page);if(!o){p.hidden=true;ST.page=null;return}
+var x=o.x,r=x.r,d=r.d,a=ST.adj[d.n]||{},low=x.s<R.threshold,lab=low?"Less likely now":(x.s>=0.75*o.max?"Most consistent":"Also consider"),h="";
+var keep=p.scrollTop;
+var pend=/^Pending/.test(d.source||"");
+h+='<div class="ipgh" id="illpgh"><button class="ipgb" id="illpgx" type="button">&#8249; Back</button><span class="lab">Possible illness</span></div><div class="ipgc" id="illpgc"><div class="dx ipgd" data-n="'+esc(d.n)+'">';
+h+='<h1 class="ipgt">'+esc(d.n)+'</h1><div class="ipgs"><span class="lp">'+lab+'</span><span class="cat">'+esc(d.cat)+'</span></div><div class="bar"><i style="width:'+Math.max(4,Math.round(Math.max(x.s,0)/o.max*100))+'%"></i></div>';
+h+='<div class="ipc"><div class="ckh">Why it is suggested</div><div class="why">'+d.why+(r.hits.length?" Matches: "+r.hits.join(", ")+".":"")+'</div>';
+var rsn=resn(d.n);if(rsn.t)h+='<div class="why rsn '+(rsn.s>0?"up":rsn.s<0?"dn":"")+'">'+(rsn.s>0?"&#9650; ":rsn.s<0?"&#9660; ":"")+esc(rsn.t)+'</div>';
+h+='<div class="src"><span>Source: '+esc(pend?"not added yet":(d.source||"not added yet"))+'</span><b>'+(R.reviewed?"Doctor reviewed":"Doctor review pending")+'</b></div></div>';
+var urg=(R.checks[d.n]||[]).filter(function(it){return it[3]});
+if(urg.length)h+='<div class="ipc ipu"><div class="ckh">Urgent signs to look for</div><ul>'+urg.map(function(it){return"<li><b>"+esc(it[0])+"</b> "+it[3]+"</li>"}).join("")+'</ul></div>';
+(R.checks[d.n]||[]).forEach(function(it,i){if(it[3]&&a["e"+i]===1)h+='<div class="flag"><b>Urgent</b><span class="why">'+it[3]+'</span></div>'});
+h+='<div class="ipc"><div class="ckh">Physical exam</div>';
+var ex=R.checks[d.n]||[];if(!ex.length)h+='<p class="why">No exam steps added for this illness yet.</p>';
+ex.forEach(function(it,i){h+=item("e"+i,it[0],it[1],a["e"+i],false,d.n)});h+='</div>';
+h+='<div class="ipc"><div class="ckh">Tests</div>';
+d.tests.forEach(function(t,i){var av=ST.avail[t],rt=R.results&&R.results[t];if(rt&&(rt.noscore||ST.tr[t]!=null)){h+='<p class="why">'+esc(R.tests[t])+(ST.tr[t]!=null?": "+esc(rt.outs[ST.tr[t]].l)+". Recorded below.":(av?": record the result below. It does not change the list yet.":" (not available here). Consider referral."))+"</p>";return}h+=item("t"+i,R.tests[t]+(av?"":" (not available here)"),av?"Is the result positive or abnormal?":"Consider referral.",a["t"+i],!av)});
+if(!d.tests.length)h+='<p class="why">No tests needed.</p>';h+='</div>';
+var rr="";d.tests.forEach(function(t){var rt=R.results&&R.results[t];if(ST.avail[t]&&rt&&rt.outs){var v=ST.tr[t],nt=rt.noscore?"Recorded in the file. It does not change the list yet.":(rt.note||"");rr+='<div class="it"><div class="itt">'+esc(R.tests[t])+(nt?'<small>'+esc(nt)+'</small>':"")+'</div><div class="seg" role="group" aria-label="'+esc(R.tests[t])+' result">'+rt.outs.map(function(q,k){return'<button data-t="'+t+'" data-o="'+k+'" aria-pressed="'+(v===k)+'" class="'+(v===k?"on":"")+'">'+esc(q.l)+'</button>'}).join("")+'</div></div>'}});
+if(rr)h+='<div class="ipc"><div class="ckh">Record test results</div><p class="why" style="margin:0 0 4px">Tap what the test showed and the list updates. These effects are drafts and have not been reviewed by a doctor yet.</p>'+rr+'</div>';
+h+='<div class="ipc"><div class="ckh">What this can miss</div><ul>'+(R.limits||[]).map(function(g){return"<li>"+esc(g)+"</li>"}).join("")+'</ul></div>';
+h+='<button class="b b2 ipgb2" type="button">Back to the list</button></div></div>';
+p.innerHTML=h;p.hidden=false;p.scrollTop=keep;p.querySelectorAll(".demo").forEach(function(b){ACTI_DEMOS.mount(b,b.dataset.t)})}
+function openPage(n,from){if(!ST)return;IPO=from||null;ST.page=n;var d=null;ST.top.forEach(function(r){if(r.d.n===n)d=r.d});if(d){var ex=R.checks[n]||[];for(var i=0;i<ex.length;i++){var dk=n+"|e"+i;if(window.ACTI_DEMOS&&ACTI_DEMOS.has(ex[i][0])){if(ST.dm[dk]===undefined)ST.dm[dk]=true;break}}}
+var p=$("illpg");renderPage();p.scrollTop=0;var b=$("illpgx");if(b)b.focus()}
+function closePage(){if(!ST)return;var n=ST.page;ST.page=null;$("illpg").hidden=true;renderDx();var t=document.querySelector('#dxs .dx[data-n="'+(window.CSS&&CSS.escape?CSS.escape(n):n)+'"] .dxh');if(t)t.focus()}
+(function(){var p=document.createElement("div");p.className="ipg";p.id="illpg";p.hidden=true;p.setAttribute("role","dialog");p.setAttribute("aria-modal","true");p.setAttribute("aria-label","Illness page");document.body.appendChild(p);
+p.addEventListener("click",function(e){if(!ST)return;if(e.target.closest(".ipgb,.ipgb2")){closePage();return}var dm=e.target.closest(".dm"),sg=e.target.closest(".seg button");
+if(dm){ST.dm[dm.dataset.dk]=!ST.dm[dm.dataset.dk];renderPage();return}
+if(sg){if(sg.dataset.o!==undefined){var t=sg.dataset.t,o=+sg.dataset.o;if(ST.tr[t]===o)delete ST.tr[t];else ST.tr[t]=o;renderTR()}else{var n=sg.closest(".dx").dataset.n,id=sg.dataset.id,v=+sg.dataset.a,a=ST.adj[n]=ST.adj[n]||{};if(a[id]===v)delete a[id];else a[id]=v}renderDx();renderPage();saveFile()}});
+document.addEventListener("keydown",function(e){if(e.key==="Escape"&&!p.hidden)closePage()})})();
 $("dxs").addEventListener("click",function(e){if(!ST)return;var sg=e.target.closest(".seg button"),hd=e.target.closest(".dxh"),dm=e.target.closest(".dm");
 if(dm){ST.dm[dm.dataset.dk]=!ST.dm[dm.dataset.dk];renderDx()}else if(sg){var n=sg.closest(".dx").dataset.n,id=sg.dataset.id,v=+sg.dataset.a,a=ST.adj[n]=ST.adj[n]||{};if(a[id]===v)delete a[id];else a[id]=v;renderDx();saveFile()}
-else if(hd){var m=hd.closest(".dx").dataset.n;ST.open[m]=!ST.open[m];renderDx()}});
+else if(hd){openPage(hd.closest(".dx").dataset.n,hd)}});
 $("trs").addEventListener("click",function(e){var bt=e.target.closest(".seg button");if(!bt||!ST)return;var t=bt.dataset.t,o=+bt.dataset.o;if(ST.tr[t]===o)delete ST.tr[t];else ST.tr[t]=o;renderTR();renderDx();saveFile()});
 var CID=null,KEEP=false,DRY=false,tmP,tmS;
 function newId(){var c="ABCDEFGHJKLMNPQRSTUVWXYZ23456789",s="";for(var i=0;i<6;i++)s+=c[Math.floor(Math.random()*c.length)];return s}
@@ -308,9 +345,9 @@ function renderRecent(){var a=fstore().sort(function(x,y){return y.t-x.t}),n=$("
 $("hrec").addEventListener("click",function(e){var c=e.target.closest(".fc[data-id]");if(!c)return;var r=fstore().filter(function(x){return x.id===c.dataset.id})[0];if(r){document.body.classList.remove("onhome");applyCase(r.d)}});
 document.querySelectorAll(".fchip").forEach(function(b){b.onclick=function(){FIL=b.dataset.f;document.querySelectorAll(".fchip").forEach(function(x){var on=x===b;x.classList.toggle("on",on);x.setAttribute("aria-pressed",on)});renderFiles()}});
 // what's new
-var WN="0.7";function wnDot(){var s="";try{s=localStorage.getItem("acticheck_wn")||""}catch(e){}$("wndot").hidden=s===WN}
+var WN="0.9";function wnDot(){var s="";try{s=localStorage.getItem("acticheck_wn")||""}catch(e){}$("wndot").hidden=s===WN}
 (function(){var d=document.createElement("div");d.className="wns";d.id="wns";d.hidden=true;d.setAttribute("role","dialog");d.setAttribute("aria-modal","true");d.setAttribute("aria-label","What's new");
-d.innerHTML='<div class="wnc"><small>VERSION '+WN+'</small><h2>What\'s new</h2><div class="wnl"><div><b>Test results in one place</b><span>Record what a test showed and the list updates, with the reason shown.</span></div><div><b>Drafts, clearly marked</b><span>Test effects are drafts until a doctor reviews them.</span></div><div><b>Spine X-ray</b><span>Added for sciatica, from a doctor review.</span></div></div><button class="b b1" id="wnx" type="button">Got it<i>&#8594;</i></button></div>';document.body.appendChild(d);
+d.innerHTML='<div class="wnc"><small>VERSION '+WN+'</small><h2>What\'s new</h2><div class="wnl"><div><b>A page for each illness</b><span>Tap an illness to see why it is suggested, its source, the exam with demos, tests and what it can miss.</span></div><div><b>New exam demos</b><span>Every exam demo is redrawn with a full patient, a clear result and step bars you can tap.</span></div><div><b>Sources and review status</b><span>Each illness now shows where it comes from and whether a doctor has reviewed it.</span></div><div><b>What it does not cover</b><span>A plain list of the gaps and what ActiCheck will not guess at.</span></div></div><button class="b b1" id="wnx" type="button">Got it<i>&#8594;</i></button></div>';document.body.appendChild(d);
 $("wn").onclick=function(){d.hidden=false;$("wnx").focus()};$("wnx").onclick=function(){d.hidden=true;try{localStorage.setItem("acticheck_wn",WN)}catch(e){}wnDot();$("wn").focus()};d.addEventListener("click",function(e){if(e.target===d)$("wnx").click()});document.addEventListener("keydown",function(e){if(e.key==="Escape"&&!d.hidden)$("wnx").click()});wnDot();
-if($("verline"))$("verline").textContent="ActiCheck v0.7 \u00b7 Rules v"+R.version})();
+if($("verline"))$("verline").textContent="ActiCheck v0.9 \u00b7 Rules v"+R.version})();
 })();

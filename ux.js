@@ -2,7 +2,8 @@
 (function(){
 var SH=[{o:".hw",c:".hwc",h:".hwh",x:".hwx",open:function(e){return e.classList.contains("open")}},
 {o:".sm",c:".smc",h:".smc",x:".smx",open:function(e){return e.classList.contains("open")}},
-{o:"#phv",c:"#phvi",h:"#phv",x:"#phvx",open:function(e){return!e.hidden}}];
+{o:"#phv",c:"#phvi",h:"#phv",x:"#phvx",open:function(e){return!e.hidden}},
+{o:"#illpg",c:"#illpgc",h:"#illpgh",x:"#illpgx",open:function(e){return!e.hidden}}];
 function bind(e,s){if(e.__ux)return;e.__ux=1;var card=e.querySelector(s.c),hd=e.querySelector(s.h)||e;if(!card)return;
 var y0=null,dy=0,t0=0,sc=null;
 hd.addEventListener("touchstart",function(ev){if(ev.target.closest&&ev.target.closest("button,input,textarea,a,select")&&s.o!=="#phv")return;

@@ -1,0 +1,23 @@
+condition,suggested reference to check,status
+Sciatica,NICE NG59 low back pain and sciatica (updated 2020),added in rules.js; section to confirm
+Mechanical low back pain,NICE NG59 low back pain and sciatica (updated 2020),suggestion only
+Malaria,Nigeria national malaria guidelines 4th edition (2020),added in rules.js; section to confirm
+Typhoid fever,Nigeria Standard Treatment Guidelines (3rd edition 2022),suggestion only
+Urinary tract infection,Nigeria Standard Treatment Guidelines (3rd edition 2022),suggestion only
+Pneumonia,Nigeria Standard Treatment Guidelines (3rd edition 2022); WHO Pocket Book of Hospital Care for Children for child cases,suggestion only
+Tuberculosis,Nigeria Standard Treatment Guidelines (3rd edition 2022); check for a national TB guideline,suggestion only
+Asthma,Nigeria Standard Treatment Guidelines (3rd edition 2022),suggestion only
+Gastroenteritis,Nigeria Standard Treatment Guidelines (3rd edition 2022); WHO Pocket Book of Hospital Care for Children for child cases,suggestion only
+Peptic ulcer or gastritis,Nigeria Standard Treatment Guidelines (3rd edition 2022),suggestion only
+Appendicitis,Textbook of surgery: name edition and chapter,suggestion only
+Viral hepatitis,Nigeria Standard Treatment Guidelines (3rd edition 2022); check for a national hepatitis guideline,suggestion only
+Viral respiratory infection,Nigeria Standard Treatment Guidelines (3rd edition 2022),suggestion only
+Raised blood pressure,Nigeria Standard Treatment Guidelines (3rd edition 2022); check for a national hypertension guideline,suggestion only
+Heart-related chest pain,Cardiology textbook or guideline: name edition and chapter,suggestion only
+Heart failure,Nigeria Standard Treatment Guidelines (3rd edition 2022),suggestion only
+Stroke or mini-stroke,Neurology textbook or guideline: name edition and chapter,suggestion only
+Tension or migraine headache,Nigeria Standard Treatment Guidelines (3rd edition 2022),suggestion only
+Diabetes or high blood sugar,Nigeria Standard Treatment Guidelines (3rd edition 2022),suggestion only
+Anaemia,Nigeria Standard Treatment Guidelines (3rd edition 2022); WHO Pocket Book of Hospital Care for Children for child cases,suggestion only
+Sickle cell crisis with infection,Nigeria Standard Treatment Guidelines (3rd edition 2022),suggestion only
+Pre-eclampsia,Obstetrics guideline or textbook: name edition and chapter,suggestion only
