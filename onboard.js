@@ -93,6 +93,10 @@ var STEPS = {
 s1: { k: "s", w: "47,111,219", cap: pl("Add", "plus", "#DCE8FA", "#1F5FD0") + " what the<br>patient tells you", m: 0 },
 s2: { k: "s", w: "18,181,166", cap: pl("See", "eye", "#CFF0E3", "#0C6B40") + " what it<br>could be", m: 1 },
 s3: { k: "s", w: "245,165,36", cap: pl("Work", "wifix", "#FFE2A0", "#7A4A00") + " on the ward,<br>even offline", m: 2 },
+dots: { k: "x", w: "47,111,219", x: "dots" },
+tests: { k: "x", w: "18,181,166", x: "tests" },
+hold: { k: "x", w: "139,92,246", x: "hold", ok: function () { return !!(ST && ST.held); } },
+prep: { k: "x", w: "47,111,219", x: "prep" },
 role: { k: "q", w: "139,92,246", ico: "badge", h: "What\u2019s your<br>role?", ok: function () { return !!ST.role; },
   b: function () { return '<p class="ob-mu">Pick the one that fits you best. Saved on this phone only.</p>' + rows("role", [["House officer", "Internship year", "#E5484D"], ["Medical officer", "Registered and in practice", "#2FA66A"], ["Consultant", "Specialist level", "#2F6FDB"], ["Student", "Medical student", "#8B5CF6"]]); } },
 work: { k: "q", w: "18,181,166", ico: "hosp", h: "Where do you<br>work?", ok: function () { return !!ST.work; },
@@ -114,7 +118,9 @@ function draw() {
   var p = ST.steps[ST.i], m = $("ob-m"), intro = ST.mode === "intro", h = "";
   root.style.setProperty("--w", p.w);
   if (p.k === "s") {
-    h = '<div class="ob-segs">' + [0, 1, 2].map(function (n) { return '<i class="' + (n <= ST.i ? "on" : "") + '"></i>'; }).join("") + '</div><button class="ob-skip" data-a="skip">Skip</button><div class="ob-phw">' + MOCK[p.m]() + '</div><h1 class="ob-cap" tabindex="-1">' + p.cap + '</h1>';
+    h = '<div class="ob-segs">' + ST.steps.map(function (_, n) { return '<i class="' + (n <= ST.i ? "on" : "") + '"></i>'; }).join("") + '</div><button class="ob-skip" data-a="skip">Skip</button><div class="ob-phw">' + MOCK[p.m]() + '</div><h1 class="ob-cap" tabindex="-1">' + p.cap + '</h1>';
+  } else if (p.k === "x" && window.ACTI_FR) {
+    h = window.ACTI_FR.render(p.x, ST);
   } else if (p.k === "q") {
     h = '<div class="ob-sheet">' + ic(p.ico, 36, 2.2) + '<h1 tabindex="-1">' + p.h + '</h1></div><div class="ob-st">' + p.b() + '</div>';
   } else {
@@ -125,6 +131,7 @@ function draw() {
   $("ob-back").style.visibility = ST.i ? "visible" : "hidden";
   $("ob-nl").textContent = last ? (intro ? "Get started" : "Open ActiCheck") : (intro && ST.i === 0 ? "Next" : "Next");
   $("ob-next").disabled = p.ok ? !p.ok() : false;
+  if (p.k === "x" && window.ACTI_FR) { ST.refresh = function () { var nx = $("ob-next"); if (nx && ST) nx.disabled = p.ok ? !p.ok() : false; }; window.ACTI_FR.mount(p.x, m, ST); }
   var f = m.querySelector("h1"); if (f) f.focus({ preventScroll: true });
 }
 function finish() {
@@ -167,8 +174,10 @@ window.ActiCheckOnboard = {
   intro: function () {
     if (root || lsGet(K.intro)) return;
     if (!isFresh()) { lsSet(K.intro, "1"); return; }
-    open("intro", ["s1", "s2", "s3"]);
+    open("intro", ["s1", "dots", "tests", "hold", "prep"]);
   },
+  // replay the welcome tour from the footer link
+  replay: function () { if (root) return; open("intro", ["s1", "dots", "tests", "hold", "prep"]); },
   // called by auth.js once the app is unlocked. user is the signed-in account, or null when sign-in is switched off
   setup: function (user) {
     if (root || lsGet(K.setup) === VER) return;
