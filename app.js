@@ -39,14 +39,29 @@ $("how").onclick=function(){HOW.open()};
 (function(){var p=document.createElement("option");p.value="";p.disabled=true;p.selected=true;p.textContent="Choose the confirmed diagnosis";$("final").appendChild(p)})();
 R.conditions.map(function(d){return d.n}).concat(["Other or not listed","Not confirmed yet"]).forEach(function(n){var o=document.createElement("option");o.textContent=n;$("final").appendChild(o)});
 function all(clause,keys){return clause.every(function(k){return keys[k]})}
+/* Warning signs: one red card when something fires, first 2 shown, the rest behind Show more. */
+var ST_FLAGS=[];
+function renderFlags(open){var f=ST_FLAGS,h;if(!f.length){$("flags").innerHTML='<p class="rok">No warning signs from what you entered. Still check vitals and examine fully.</p>';return}
+var n=open?f.length:Math.min(2,f.length);h='<div class="rwarn" role="region" aria-label="Warning signs"><h2 class="rwh"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l10 18H2z"/><path d="M12 10v4M12 17.5v.5"/></svg>'+f.length+' warning sign'+(f.length>1?"s":"")+'</h2><ul>'+f.slice(0,n).map(function(x){return'<li><b>'+esc(x.name)+'.</b> '+esc(x.msg)+'</li>'}).join("")+'</ul>'+(f.length>2?'<button class="rwm" type="button" data-fl="'+(open?0:1)+'">'+(open?"Show fewer":"Show "+(f.length-2)+" more")+'</button>':"")+'</div>';$("flags").innerHTML=h}
+$("flags").addEventListener("click",function(e){var b=e.target.closest("[data-fl]");if(b)renderFlags(b.dataset.fl==="1")});
+$("totests").onclick=function(){var c=$("testcard");if(c)c.scrollIntoView({behavior:RM?"auto":"smooth",block:"start"})};
+/* Fixed strength labels (not relative to the top item). Scores are rule points, not probabilities. */
+function strength(s){return s<R.threshold?"Less likely now":s>=8?"Strong match":s>=5?"Possible match":"Weak match"}
+function barW(s){return Math.max(4,Math.min(100,Math.round(Math.max(s,0)/12*100)))}
+/* Everything still on the list: illnesses that score at or above the threshold now, plus any that were on the first list and have dropped (shown as Less likely now). */
+function shownRows(){if(!ST)return[];return ST.pool.map(function(r){return{r:r,s:score(r)}}).filter(function(x){return x.s>=R.threshold||x.r.init}).sort(function(a,b){return b.s-a.s})}
+function missTxt(r){return r.miss&&r.miss.length?" Usual features not reported: "+r.miss.join(", ")+".":""}
 function vitals(age,keys){
 var out=[],T=num("v-t"),P=num("v-p"),RR=num("v-r"),S=num("v-s"),D=num("v-d"),O=num("v-o"),W=num("v-w"),H=num("v-h"),G=num("v-g"),adult=age==="adult";
 function add(l,v,s,n){out.push({l:l,v:v,s:s,n:n||""})}
-if(T!==null){if(T>=38){keys["v:fever"]=1;keys.fever=1;add("Temperature",T+" °C","warn","Fever")}else if(T>=37.5)add("Temperature",T+" °C","warn","Slightly raised");else if(T<36)add("Temperature",T+" °C","warn","Low");else add("Temperature",T+" °C","ok","Normal")}
-if(P!==null){if(!adult)add("Pulse",P+" /min","info","Interpret by age");else if(P>100){keys["v:tachy"]=1;add("Pulse",P+" /min","warn","Fast")}else if(P<50)add("Pulse",P+" /min","warn","Slow");else add("Pulse",P+" /min","ok","Normal")}
+if(T!==null){if(T>=40)keys["v:hightemp"]=1;if(T<36)keys["v:lowtemp"]=1;if(T>=38){keys["v:fever"]=1;keys.fever=1;add("Temperature",T+" °C",T>=40?"danger":"warn",T>=40?"Very high":"Fever")}else if(T>=37.5)add("Temperature",T+" °C","warn","Slightly raised");else if(T<36)add("Temperature",T+" °C","warn","Low");else add("Temperature",T+" °C","ok","Normal")}
+/* Child and infant ranges below are DRAFTS for doctor review: infant fast over 160, slow under 100; child (1 to 11) fast over 140, slow under 60. */
+if(P!==null){if(!adult){var pf=age==="infant"?160:140,ps=age==="infant"?100:60;if(P>pf){keys["v:tachy"]=1;add("Pulse",P+" /min","warn","Fast for age")}else if(P<ps)add("Pulse",P+" /min","danger","Slow for age");else add("Pulse",P+" /min","ok","Within the usual range for age")}else if(P>100){keys["v:tachy"]=1;add("Pulse",P+" /min","warn","Fast")}else if(P<50)add("Pulse",P+" /min","warn","Slow");else add("Pulse",P+" /min","ok","Normal")}
 if(RR!==null){var th=adult?22:(age==="infant"?50:40);if(RR>=th){keys["v:tachypnea"]=1;add("Breathing rate",RR+" /min","warn","Fast breathing")}else add("Breathing rate",RR+" /min","ok","Normal range")}
+if(S===null&&D===null)keys["v:nobp"]=1;
 if(S!==null||D!==null){var bp=(S!==null?S:"?")+"/"+(D!==null?D:"?");
-if(!adult)add("Blood pressure",bp,"info","Interpret by age and height");
+/* Child and infant: top number under 70 is low, 70 to 79 low-normal. DRAFT for doctor review. */
+if(!adult){if(S!==null&&S<70){keys["v:hypotension"]=1;keys["v:lowbp"]=1;add("Blood pressure",bp,"danger","Low for a child")}else if(S!==null&&S<80){keys["v:lowbp"]=1;add("Blood pressure",bp,"warn","Low-normal, watch")}else add("Blood pressure",bp,"info","Interpret by age and height")}
 else if(S!==null&&S<90){keys["v:hypotension"]=1;keys["v:lowbp"]=1;add("Blood pressure",bp,"danger","Low")}
 else if((S!==null&&S>=180)||(D!==null&&D>=120)){keys["v:htn"]=1;keys["v:sevhtn"]=1;add("Blood pressure",bp,"danger","Very high")}
 else if((S!==null&&S>=140)||(D!==null&&D>=90)){keys["v:htn"]=1;add("Blood pressure",bp,"warn","Raised")}
@@ -77,14 +92,15 @@ function item(id,t,how,v,dis,nm,dkey){var dk=nm+"|"+id,hd=nm&&window.ACTI_DEMOS&
 function dmx(id,key,nm){var dk=nm+"|"+id;return window.ACTI_DEMOS&&ACTI_DEMOS.has(key)?'<div class="it"><div class="itt"><small>How this test is done</small><button class="dm" data-dk="'+dk+'">'+(ST.dm[dk]?"Hide demo":"Show demo")+'</button></div></div>'+(ST.dm[dk]?'<div class="demo" data-dk="'+dk+'" data-t="'+esc(key)+'"></div>':""):""}
 function score(r){var sc=r.sc,a=ST.adj[r.d.n]||{};(R.checks[r.d.n]||[]).forEach(function(it,i){var v=a["e"+i];if(v===1)sc+=it[2];else if(v===-1&&it[2]>0)sc-=it[2]});var RS=R.results||{};r.d.tests.forEach(function(t,i){if(ST.tr[t]!=null||(RS[t]&&RS[t].noscore))return;var v=a["t"+i],w=i===0?3:1;if(v===1)sc+=w;else if(v===-1)sc-=w});Object.keys(ST.tr).forEach(function(t){var o=RS[t]&&RS[t].outs&&RS[t].outs[ST.tr[t]],f=o&&o.fx&&o.fx[r.d.n];if(f)sc+=f});return sc}
 function resn(n){var RS=R.results||{},out=[],net=0;Object.keys(ST.tr).forEach(function(t){var o=RS[t]&&RS[t].outs&&RS[t].outs[ST.tr[t]],f=o&&o.fx&&o.fx[n];if(f){net+=f;out.push(R.tests[t]+" "+o.l.toLowerCase()+(f>0?" supports this":" weakens this"))}});return{t:out.length?"Test results: "+out.join("; ")+".":"",s:net}}
-function renderTR(){var b=$("trs");if(!b)return;if(!ST||!ST.need){b.hidden=true;return}var RS=R.results||{},h="",k;for(k in ST.need){if(ST.avail[k]&&RS[k]&&RS[k].outs){var rt=RS[k],v=ST.tr[k],nt=rt.noscore?"Recorded in the file. It does not change the list yet.":(rt.note||"");h+='<div class="it"><div class="itt">'+esc(R.tests[k])+(nt?'<small>'+esc(nt)+'</small>':"")+'</div><div class="seg" role="group" aria-label="'+esc(R.tests[k])+' result">'+rt.outs.map(function(o,i){return '<button data-t="'+k+'" data-o="'+i+'" aria-pressed="'+(v===i)+'" class="'+(v===i?"on":"")+'">'+esc(o.l)+'</button>'}).join("")+'</div></div>'}}
+function renderTR(){var b=$("trs");if(!b)return;if(!ST||!ST.need){b.hidden=true;return}var RS=R.results||{},h="",k;for(k in (ST.rec||ST.need)){if(ST.avail[k]&&RS[k]&&RS[k].outs){var rt=RS[k],v=ST.tr[k],nt=rt.noscore?"Recorded in the file. It does not change the list yet.":(rt.note||"");h+='<div class="it"><div class="itt">'+esc(R.tests[k])+(nt?'<small>'+esc(nt)+'</small>':"")+'</div><div class="seg" role="group" aria-label="'+esc(R.tests[k])+' result">'+rt.outs.map(function(o,i){return '<button data-t="'+k+'" data-o="'+i+'" aria-pressed="'+(v===i)+'" class="'+(v===i?"on":"")+'">'+esc(o.l)+'</button>'}).join("")+'</div></div>'}}
 b.hidden=!h;b.innerHTML=h?'<div class="ckh">Record test results</div><p class="why" style="margin:0 0 4px">Tap what the test showed and the list above updates. These effects are drafts and have not been reviewed by a doctor yet.</p>'+h:""}
 function renderDx(){
 var ip0=$("illpg");if(ip0&&!ST.page)ip0.hidden=true;
-var rows=ST.top.map(function(r){return{r:r,s:score(r)}}).sort(function(a,b){return b.s-a.s}),max=Math.max.apply(null,rows.map(function(x){return x.s}).concat([1])),h="",found=[];
+var all0=shownRows(),CAP=6,extra=Math.max(0,all0.length-CAP),rows=ST.more?all0:all0.slice(0,CAP),h="",found=[];
+var fit=all0.filter(function(x){return x.s>=R.threshold}).length;$("dxcount").textContent=fit+" of "+R.conditions.length+" fit";
 if(!rows.length)h='<p class="why">Not enough to rank anything. Add symptoms or vitals, or consider causes outside these rules.</p>';
-rows.forEach(function(x){var r=x.r,d=r.d,a=ST.adj[d.n]||{},open=false,low=x.s<R.threshold,lab=low?"Less likely now":(x.s>=0.75*max?"Most consistent":"Also consider");
-h+='<div class="dx'+(low?" low":"")+'" data-n="'+d.n+'"><button class="dxh" aria-haspopup="dialog"><span class="top"><span>'+esc(d.n)+'</span><span class="lp">'+lab+'</span></span><span class="cat">'+d.cat+" · tap to open the page"+'</span></button><div class="bar"><i style="width:'+Math.max(4,Math.round(Math.max(x.s,0)/max*100))+'%"></i></div><div class="why">'+d.why+(r.hits.length?" Matches: "+r.hits.join(", ")+".":"")+'</div><div class="src"><span class="'+(/^Pending/.test(d.source||"")?"sp":"")+'">Source: '+esc(/^Pending/.test(d.source||"")?"not added yet":(d.source||"not added yet"))+'</span><b>'+(R.reviewed?"Doctor reviewed":"Doctor review pending")+'</b></div>';var rsn=resn(d.n);if(rsn.t)h+='<div class="why rsn '+(rsn.s>0?"up":rsn.s<0?"dn":"")+'">'+(rsn.s>0?"&#9650; ":rsn.s<0?"&#9660; ":"")+esc(rsn.t)+'</div>';
+rows.forEach(function(x){var r=x.r,d=r.d,a=ST.adj[d.n]||{},open=false,low=x.s<R.threshold,lab=strength(x.s);
+h+='<div class="dx'+(low?" low":"")+'" data-n="'+d.n+'"><button class="dxh" aria-haspopup="dialog"><span class="top"><span>'+esc(d.n)+'</span><span class="lp">'+lab+'</span></span><span class="cat">'+(d.dnm?'<b class="dnm">Do not miss</b> '+d.cat:d.cat+" · tap to open the page")+'</span></button><div class="bar"><i style="width:'+barW(x.s)+'%"></i></div><div class="why">'+d.why+'</div>'+(r.hits.length?'<p class="ln"><em>Matches</em>'+esc(r.hits.join(", "))+'</p>':"")+(r.miss&&r.miss.length?'<p class="ln"><em>Not reported</em>'+esc(r.miss.join(", "))+'</p>':"");var rsn=resn(d.n);if(rsn.t)h+='<div class="why rsn '+(rsn.s>0?"up":rsn.s<0?"dn":"")+'">'+(rsn.s>0?"&#9650; ":rsn.s<0?"&#9660; ":"")+esc(rsn.t)+'</div>';
 (R.checks[d.n]||[]).forEach(function(it,i){if(it[3]&&a["e"+i]===1)h+='<div class="flag"><b>Urgent</b><span class="why">'+it[3]+'</span></div>'});
 if(open){h+='<div class="ck"><div class="ckh">Examine</div>';
 (R.checks[d.n]||[]).forEach(function(it,i){h+=item("e"+i,it[0],it[1],a["e"+i],false,d.n)});
@@ -94,8 +110,9 @@ if(!d.tests.length)h+='<p class="why">No tests needed.</p>';h+='</div>'}
 h+='</div>';
 (R.checks[d.n]||[]).forEach(function(it,i){if(a["e"+i])found.push(d.n+": "+it[0]+" "+(a["e"+i]===1?"yes":"no"))});
 d.tests.forEach(function(t,i){if(a["t"+i]&&ST.tr[t]==null)found.push(d.n+": "+R.tests[t]+" "+(a["t"+i]===1?"positive":"negative"))})});Object.keys(ST.tr).forEach(function(t){var o=R.results[t]&&R.results[t].outs[ST.tr[t]];if(o)found.push("Test result: "+R.tests[t]+" "+o.l)});
+if(extra&&!ST.more)h+='<button class="b b2 dxmore" type="button" data-more="1">Show '+extra+' more possibilit'+(extra>1?"ies":"y")+'</button>';else if(extra)h+='<button class="b b2 dxmore" type="button" data-more="0">Show fewer</button>';
 h+='<details class="lim"><summary>What ActiCheck does not cover</summary>'+((R.gaps||[]).length?'<div class="ckh">Not covered yet</div><ul>'+R.gaps.map(function(g){return"<li>"+esc(g)+"</li>"}).join("")+"</ul>":"")+'<div class="ckh">What it will not guess at</div><ul>'+(R.limits||[]).map(function(g){return"<li>"+esc(g)+"</li>"}).join("")+'</ul></details>';
-if(!R.reviewed)h+='<p class="why" style="margin-top:12px">Rules v'+R.version+' have not been reviewed by a doctor yet. Labels show how well the findings fit, not a probability.</p>';
+if(!R.reviewed)h+='<p class="why" style="margin-top:12px">Rules v'+R.version+' have not been reviewed by a doctor yet. Labels show how well the findings fit these draft rules (strong, possible or weak match), not a probability. Sources and review status are on each illness page.</p>';
 $("dxs").innerHTML=h;updQR();document.querySelectorAll("#dxs .demo").forEach(function(b){ACTI_DEMOS.mount(b,b.dataset.t)});if(last)last.chk=found.join("; ")}
 
 
@@ -111,14 +128,14 @@ var b=p.querySelector(".bar i");if(b)b.animate([{clipPath:"inset(0 100% 0 0)"},{
 function scrimFlash(){var s=document.createElement("div");s.className="ipscrim";document.body.appendChild(s);s.animate([{opacity:0},{opacity:1},{opacity:0}],{duration:360,easing:"ease-out"}).onfinish=function(){s.remove()}}
 /* Illness page: tap an illness to open a full page with why, source, exam with demos, tests and limits. */
 var IPO=null;
-function rowFor(n){var rows=ST.top.map(function(r){return{r:r,s:score(r)}}).sort(function(a,b){return b.s-a.s}),max=Math.max.apply(null,rows.map(function(x){return x.s}).concat([1])),f=null;rows.forEach(function(x){if(x.r.d.n===n)f=x});return f?{x:f,max:max}:null}
+function rowFor(n){var rows=shownRows(),max=1,f=null;rows.forEach(function(x){if(x.r.d.n===n)f=x});return f?{x:f,max:max}:null}
 function renderPage(rv){var p=$("illpg");if(!p)return;if(!ST||!ST.page){p.hidden=true;return}var o=rowFor(ST.page);if(!o){p.hidden=true;ST.page=null;return}
-var x=o.x,r=x.r,d=r.d,a=ST.adj[d.n]||{},low=x.s<R.threshold,lab=low?"Less likely now":(x.s>=0.75*o.max?"Most consistent":"Also consider"),h="";
+var x=o.x,r=x.r,d=r.d,a=ST.adj[d.n]||{},low=x.s<R.threshold,lab=strength(x.s),h="";
 var keep=p.scrollTop;
 var pend=/^Pending/.test(d.source||"");
 h+='<div class="ipgh" id="illpgh"><button class="ipgb" id="illpgx" type="button">&#8249; Back</button><span class="lab">Possible illness</span></div><div class="ipgc" id="illpgc"><div class="dx ipgd" data-n="'+esc(d.n)+'">';
-h+='<h1 class="ipgt">'+esc(d.n)+'</h1><div class="ipgs"><span class="lp">'+lab+'</span><span class="cat">'+esc(d.cat)+'</span></div><div class="bar"><i style="width:'+Math.max(4,Math.round(Math.max(x.s,0)/o.max*100))+'%"></i></div>';
-h+='<div class="ipc"><div class="ckh">Why it is suggested</div><div class="why">'+d.why+(r.hits.length?" Matches: "+r.hits.join(", ")+".":"")+'</div>';
+h+='<h1 class="ipgt">'+esc(d.n)+'</h1><div class="ipgs"><span class="lp">'+lab+'</span>'+(d.dnm?'<b class="dnm">Do not miss</b>':'')+'<span class="cat">'+esc(d.cat)+'</span></div><div class="bar"><i style="width:'+barW(x.s)+'%"></i></div>';
+h+='<div class="ipc"><div class="ckh">Why it is suggested</div><div class="why">'+d.why+(r.hits.length?" Matches: "+r.hits.join(", ")+".":"")+esc(missTxt(r))+'</div>';
 var rsn=resn(d.n);if(rsn.t)h+='<div class="why rsn '+(rsn.s>0?"up":rsn.s<0?"dn":"")+'">'+(rsn.s>0?"&#9650; ":rsn.s<0?"&#9660; ":"")+esc(rsn.t)+'</div>';
 h+='<div class="src"><span>Source: '+esc(pend?"not added yet":(d.source||"not added yet"))+'</span><b>'+(R.reviewed?"Doctor reviewed":"Doctor review pending")+'</b></div></div>';
 var urg=(R.checks[d.n]||[]).filter(function(it){return it[3]});
@@ -133,14 +150,14 @@ if(!d.tests.length)h+='<p class="why">No tests needed.</p>';h+='</div>';
 var rr="";d.tests.forEach(function(t){var rt=R.results&&R.results[t];if(ST.avail[t]&&rt&&rt.outs){var v=ST.tr[t],nt=rt.noscore?"Recorded in the file. It does not change the list yet.":(rt.note||"");rr+='<div class="it"><div class="itt">'+esc(R.tests[t])+(nt?'<small>'+esc(nt)+'</small>':"")+'</div><div class="seg" role="group" aria-label="'+esc(R.tests[t])+' result">'+rt.outs.map(function(q,k){return'<button data-t="'+t+'" data-o="'+k+'" aria-pressed="'+(v===k)+'" class="'+(v===k?"on":"")+'">'+esc(q.l)+'</button>'}).join("")+'</div></div>'}});
 if(rr)h+='<div class="ipc"><div class="ckh">Record test results</div><p class="why" style="margin:0 0 4px">Tap what the test showed and the list updates. These effects are drafts and have not been reviewed by a doctor yet.</p>'+rr+'</div>';
 h+='<div class="ipc"><div class="ckh">What this can miss</div><ul>'+(R.limits||[]).map(function(g){return"<li>"+esc(g)+"</li>"}).join("")+'</ul></div>';
-h+='</div></div><div class="ipbar"><button class="ipgb ipgb2" type="button">&#8249; List</button>'+(ST.top.length>1?'<button class="ipgb ipnx" type="button">Next illness &#8250;</button>':'')+'</div>';
+h+='</div></div><div class="ipbar"><button class="ipgb ipgb2" type="button">&#8249; List</button>'+(shownRows().length>1?'<button class="ipgb ipnx" type="button">Next illness &#8250;</button>':'')+'</div>';
 p.innerHTML=h;p.hidden=false;p.scrollTop=keep;p.querySelectorAll(".demo").forEach(function(b){ACTI_DEMOS.mount(b,b.dataset.t)});if(rv&&!quiet())revealIn(p)}
-function openPage(n,from){if(!ST)return;IPO=from||null;ST.page=n;var d=null;ST.top.forEach(function(r){if(r.d.n===n)d=r.d});USES++;try{localStorage.setItem("acticheck_uses",String(USES))}catch(e){}
+function openPage(n,from){if(!ST)return;IPO=from||null;ST.page=n;var d=null;shownRows().forEach(function(x){if(x.r.d.n===n)d=x.r.d});USES++;try{localStorage.setItem("acticheck_uses",String(USES))}catch(e){}
 if(d&&!quiet()){var ex=R.checks[n]||[];for(var i=0;i<ex.length;i++){var dk=n+"|e"+i;if(window.ACTI_DEMOS&&ACTI_DEMOS.has(ex[i][0])){if(ST.dm[dk]===undefined)ST.dm[dk]=true;break}}}
 var card=from&&from.closest(".dx"),rc=card&&card.getBoundingClientRect(),p=$("illpg");renderPage(true);p.scrollTop=0;
 if(rc&&!quiet()&&p.animate){var W=innerWidth,H=innerHeight;scrimFlash();p.animate([{clipPath:"inset("+rc.top+"px "+(W-rc.right)+"px "+(H-rc.bottom)+"px "+rc.left+"px round 22px)"},{clipPath:"inset(0px 0px 0px 0px round 0px)"}],{duration:320,easing:EZ})}
 var b=$("illpgx");if(b)b.focus({preventScroll:true})}
-function nextPage(){if(!ST||!ST.page)return;var rows=ST.top.map(function(r){return{n:r.d.n,s:score(r)}}).sort(function(a,b){return b.s-a.s}),i=rows.map(function(x){return x.n}).indexOf(ST.page);if(i<0)return;ST.page=rows[(i+1)%rows.length].n;renderPage(true);$("illpg").scrollTop=0}
+function nextPage(){if(!ST||!ST.page)return;var rows=shownRows().map(function(x){return{n:x.r.d.n,s:x.s}}),i=rows.map(function(x){return x.n}).indexOf(ST.page);if(i<0)return;ST.page=rows[(i+1)%rows.length].n;renderPage(true);$("illpg").scrollTop=0}
 function closePage(){if(!ST)return;var n=ST.page,p=$("illpg"),sel='#dxs .dx[data-n="'+(window.CSS&&CSS.escape?CSS.escape(n):n)+'"]',card=document.querySelector(sel),rc=card&&card.getBoundingClientRect();
 var done=function(){ST.page=null;p.hidden=true;renderDx();var t=document.querySelector(sel+" .dxh");if(t)t.focus({preventScroll:true})};
 if(rc&&!quiet()&&p.animate&&rc.bottom>0&&rc.top<innerHeight){var W=innerWidth,H=innerHeight,an=p.animate([{clipPath:"inset(0px 0px 0px 0px round 0px)"},{clipPath:"inset("+rc.top+"px "+(W-rc.right)+"px "+(H-rc.bottom)+"px "+rc.left+"px round 22px)"}],{duration:240,easing:EZ,fill:"forwards"});an.onfinish=function(){an.cancel();done()}}else done()}
@@ -161,7 +178,7 @@ p.addEventListener("touchmove",function(e){if(!pc||RM)return;var dx=e.touches[0]
 var back=function(){if(!pc||!hz)return;pc.style.transition="transform .45s cubic-bezier(.2,1.4,.4,1)";pc.style.transform="";hz=false};
 p.addEventListener("touchend",back,{passive:true});p.addEventListener("touchcancel",back,{passive:true})})();
 document.addEventListener("keydown",function(e){if(e.key==="Escape"&&!p.hidden)closePage()})})();
-$("dxs").addEventListener("click",function(e){if(!ST)return;var sg=e.target.closest(".seg button"),hd=e.target.closest(".dxh"),dm=e.target.closest(".dm");
+$("dxs").addEventListener("click",function(e){if(!ST)return;var mo=e.target.closest("[data-more]");if(mo){ST.more=mo.dataset.more==="1";renderDx();return}var sg=e.target.closest(".seg button"),hd=e.target.closest(".dxh"),dm=e.target.closest(".dm");
 if(dm){ST.dm[dm.dataset.dk]=!ST.dm[dm.dataset.dk];renderDx()}else if(sg){var n=sg.closest(".dx").dataset.n,id=sg.dataset.id,v=+sg.dataset.a,a=ST.adj[n]=ST.adj[n]||{};if(a[id]===v)delete a[id];else a[id]=v;renderDx();saveFile()}
 else if(hd){openPage(hd.closest(".dx").dataset.n,hd)}});
 $("trs").addEventListener("click",function(e){var bt=e.target.closest(".seg button");if(!bt||!ST)return;var t=bt.dataset.t,o=+bt.dataset.o;if(ST.tr[t]===o)delete ST.tr[t];else ST.tr[t]=o;renderTR();renderDx();saveFile()});
@@ -189,10 +206,12 @@ function split(t,d){if(t.length<=520)return[t];var n=Math.ceil(t.length/480),o=[
 function drawQR(){var n=ST.parts.length;try{$("qrbox").innerHTML=CASEQR.svg(ST.parts[QP])}catch(e){$("qrbox").innerHTML='<p class="why" style="text-align:center">Could not draw the QR code. Use Send card or Copy code instead.</p>'}$("qrpg").hidden=n<2;$("qrpn").textContent="Part "+(QP+1)+" of "+n}
 function setCode(t,d){ST.code=t;ST.parts=split(t,d);if(QP>=ST.parts.length)QP=0;drawQR();$("qrts").textContent="Made "+fmt(d.ts)+" \u00b7 version "+d.rv+(ST.parts.length>1?" \u00b7 "+ST.parts.length+" QR codes":"")}
 $("qrjump").onclick=function(){var c=$("qrcard");c.scrollIntoView({behavior:"smooth",block:"start"});c.classList.remove("flash");void c.offsetWidth;c.classList.add("flash");setTimeout(function(){c.classList.remove("flash")},2000)};$("qrprev").onclick=function(){if(ST&&ST.parts){QP=(QP+ST.parts.length-1)%ST.parts.length;drawQR()}};$("qrnext").onclick=function(){if(ST&&ST.parts){QP=(QP+1)%ST.parts.length;drawQR()}};
+/* What leaves the phone: the case without the file name or ward, so a shared code, card or message never carries the patient's name. */
+function shareCopy(d){var o=JSON.parse(JSON.stringify(d));o.n="";o.w="";return o}
 function updQR(){if(!ST)return;if(!CID)CID=newId();if(PHFOR!==CID){PHFOR=CID;renderPh()}var d=gather(),pin=$("pinon").checked?$("pin").value:"",nm=d.n;$("qrid").textContent=(nm?nm+" \u00b7 ":"")+"Case "+CID;
-if($("pinon").checked&&pin.length<4){ST.code="";ST.parts=null;$("qrbox").innerHTML="";$("qrpg").hidden=true;$("qrts").textContent="";$("pinmsg").textContent="Enter a PIN of 4 to 8 digits to create the locked QR.";return}
+if($("pinon").checked&&pin.length<6){ST.code="";ST.parts=null;$("qrbox").innerHTML="";$("qrpg").hidden=true;$("qrts").textContent="";$("pinmsg").textContent="Enter a PIN of 6 to 8 digits to create the locked QR.";return}
 $("pinmsg").textContent=$("pinon").checked?"Locked. Share the PIN separately, never with the QR.":"";
-(pin?CASEQR.encodeAsync(d,pin):Promise.resolve(CASEQR.encode(d))).then(function(t){setCode(t,d)}).catch(function(){$("pinmsg").textContent="Could not lock. Try again."})}
+(pin?CASEQR.encodeAsync(shareCopy(d),pin):Promise.resolve(CASEQR.encode(shareCopy(d)))).then(function(t){setCode(t,d)}).catch(function(){$("pinmsg").textContent="Could not lock. Try again."})}
 $("pinon").onchange=function(){if(!CASEQR.canLock()){this.checked=false;$("pinmsg").textContent="Locking needs the secure https site.";return}$("pin").hidden=!this.checked;updQR()};$("pin").oninput=function(){this.value=this.value.replace(/\D/g,"").slice(0,8);updQR()};
 function fname(){var n=$("fname").value.trim();return(n||"case-"+CID).replace(/[^\w\-]+/g,"-")}
 function svgPng(code,cb){var im=new Image();im.onload=function(){var c=document.createElement("canvas");c.width=c.height=600;var x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,600,600);x.drawImage(im,0,0,600,600);c.toBlob(cb)};im.src="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(CASEQR.svg(code))}
@@ -216,7 +235,7 @@ function resetForm(){document.querySelectorAll("#sym input,#ctx input,#tst input
 $("fnew").onclick=function(){resetForm();__wz.start(0)};
 function later(){clearTimeout(tmP);tmP=setTimeout(peekNow,250);clearTimeout(tmS);tmS=setTimeout(saveFile,700)}
 document.querySelector("#tool").addEventListener("input",later);document.querySelector("#tool").addEventListener("change",later);
-function peek(top,res){var p=$("peek");if(!top.length){p.hidden=true;return}var set={};(res||top).forEach(function(r){set[r.d.n]=1});var nres=(res||top).length;top=top.slice().sort(function(x,y){return y.sc-x.sc}).slice(0,2);p.hidden=false;p.innerHTML='<div class="pkh">Leaning toward so far<span>updates as you tap</span></div><div class="pkd" aria-hidden="true">'+R.conditions.map(function(c){return'<i class="'+(set[c.n]?"":"off")+'"></i>'}).join("")+'</div><div class="pkc" aria-live="polite">'+nres+' of '+R.conditions.length+' illnesses fit so far</div>'+top.map(function(r,i){return'<div class="pkr"><b>'+r.d.n+'</b><span class="lp">'+(i?"Also consider":"Most consistent")+'</span></div>'}).join("")}
+function peek(top,res){var p=$("peek");if(!top.length){p.hidden=true;return}var set={};(res||top).forEach(function(r){set[r.d.n]=1});var nres=(res||top).length;top=top.slice().sort(function(x,y){return y.sc-x.sc}).slice(0,2);p.hidden=false;p.innerHTML='<div class="pkh">Leaning toward so far<span>updates as you tap</span></div><div class="pkd" aria-hidden="true">'+R.conditions.map(function(c){return'<i class="'+(set[c.n]?"":"off")+'"></i>'}).join("")+'</div><div class="pkc" aria-live="polite">'+nres+' of '+R.conditions.length+' illnesses fit so far</div>'+top.map(function(r,i){return'<div class="pkr"><b>'+r.d.n+'</b><span class="lp">'+strength(r.sc)+'</span></div>'}).join("")}
 function peekNow(){if(!$("age").value||!Object.keys(sel("sym")).length){$("peek").hidden=true;return}DRY=true;try{$("run").onclick()}finally{DRY=false}}
 var SV=function(p){return'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+p+'</svg>'},TI={light:SV('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/>'),dark:SV('<path d="M20 14.5A8 8 0 019.5 4 8 8 0 1020 14.5z"/>'),auto:SV('<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 010 16z" fill="currentColor"/>')};var TH=["light","dark","auto"];function setTheme(t){try{localStorage.setItem("acticheck_theme",t)}catch(e){}if(t==="auto")document.documentElement.removeAttribute("data-theme");else document.documentElement.setAttribute("data-theme",t);$("theme").innerHTML=TI[t];$("theme").setAttribute("aria-label","Appearance: "+t+". Tap to switch light, dark or auto.");$("theme").title="Appearance: "+t}
 var cur="light";try{cur=localStorage.getItem("acticheck_theme")||"light"}catch(e){}setTheme(cur);$("theme").onclick=function(){cur=TH[(TH.indexOf(cur)+1)%3];setTheme(cur);xfade($("theme").firstElementChild)};window.__setTheme=function(t){cur=t;setTheme(t)};
@@ -227,7 +246,7 @@ function applyCase(c){var sb=$("scb");if(sb)sb.hidden=true;RPN=c.pn||0;PHFOR=nul
 (c.t||[]).forEach(function(k){var e=document.querySelector('#tst input[data-k="'+k+'"]');if(e)e.checked=true});
 $("age").value=c.a||"";$("dur").value=c.d||"";var x=c.x||{};["t","p","r","s","d","o","w","h","g"].forEach(function(k){$("v-"+k).value=x[k]!==undefined?x[k]:""});$("v-gu").value=x.gu||"";
 $("fname").value=String(c.n||"").slice(0,60);$("fward").value=String(c.w||"").slice(0,40);count();CID=c.id||newId();if(c.a){KEEP=true;$("run").click();if(c.fi){$("final").value=c.fi;if(last)last.final=c.fi}if(ST){ST.adj=c.f||{};ST.tr=c.q||{};renderDx();renderTR()}}else{ST=null;$("out").style.display="none";__wz.start(0)}saveFile();FREEZE=false;SIG=JSON.stringify(gatherRaw())}
-function onScanned(c){c=cleanCase(c);if(!c){toast("That case could not be read.",null,4000);return}var loc=fstore().filter(function(x){return x.id===c.id})[0];
+function onScanned(c){c=cleanCase(c);if(!c){toast("That case could not be read.",null,4000);return}if(!c.n)c.n="Case "+c.id;var loc=fstore().filter(function(x){return x.id===c.id})[0];
 if(loc&&(loc.d.ts||0)>(c.ts||0)){if(confirm("You already have a newer copy of "+(loc.d.n||"this case")+" on this phone (made "+fmt(loc.d.ts)+", version "+(loc.d.rv||1)+"). The QR is from "+fmt(c.ts)+" (version "+(c.rv||1)+").\n\nOK: open your newer copy.\nCancel: open the QR copy as a separate file.")){applyCase(loc.d);shown(loc.d," (you already had a newer copy)");return}c=JSON.parse(JSON.stringify(c));c.id=newId();c.n=(c.n||"Case")+" (older copy)"}
 applyCase(c);shown(c,c.n.slice(-12)==="(older copy)"?" (saved as a separate file)":"")}
 var tmT,tfin=null;
@@ -241,15 +260,15 @@ $("qrdl").onclick=function(){if(!ST)return;var l=document.createElement("a");l.h
 function link(){return location.origin+location.pathname}
 function pimg(svg){return new Promise(function(ok){var im=new Image();im.onload=function(){ok(im)};im.src="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(svg)})}
 function cardPng(){var P=ST.parts,d=gather(),W=720,m=P.length>1,pw=m?300:420,rows=m?Math.ceil(P.length/2):1,H=250+rows*(pw+60)+150;
-return Promise.all(P.map(function(p){return pimg(CASEQR.svg(p))})).then(function(ims){var c=document.createElement("canvas");c.width=W;c.height=H;var x=c.getContext("2d"),F=" Manrope,Arial,sans-serif";x.fillStyle="#fff";x.fillRect(0,0,W,H);x.fillStyle="#12273b";x.font="800 30px"+F;x.fillText("ACTICHECK PATIENT CARD",40,60);x.font="800 40px"+F;x.fillText(d.n||("Case "+CID),40,118,640);x.font="600 22px"+F;x.fillStyle="#4d6178";x.fillText((d.w?d.w+" \u00b7 ":"")+"Case "+CID,40,156,640);x.fillText("Made "+fmt(d.ts)+" \u00b7 version "+d.rv,40,190);
+return Promise.all(P.map(function(p){return pimg(CASEQR.svg(p))})).then(function(ims){var c=document.createElement("canvas");c.width=W;c.height=H;var x=c.getContext("2d"),F=" Manrope,Arial,sans-serif";x.fillStyle="#fff";x.fillRect(0,0,W,H);x.fillStyle="#12273b";x.font="800 30px"+F;x.fillText("ACTICHECK PATIENT CARD",40,60);x.font="800 40px"+F;x.fillText("Case "+CID,40,118,640);x.font="600 22px"+F;x.fillStyle="#4d6178";x.fillText("No name on this card. Match it to the patient by case number.",40,156,640);x.fillText("Made "+fmt(d.ts)+" \u00b7 version "+d.rv,40,190);
 ims.forEach(function(im,i){var xx=m?40+(i%2)*340:(W-pw)/2,yy=220+(m?Math.floor(i/2):0)*(pw+60);x.drawImage(im,xx,yy,pw,pw);if(m){x.font="700 20px"+F;x.fillStyle="#12273b";x.fillText("Part "+(i+1)+" of "+P.length,xx,yy+pw+28)}});
 x.fillStyle="#4d6178";x.font="600 20px"+F;var y0=H-110;x.fillText("Scan in ActiCheck, even offline: Scan a case QR.",40,y0,640);x.fillText(link(),40,y0+32,640);x.fillText("Holds symptoms, vitals and findings. Treat as patient data.",40,y0+64,640);
 return new Promise(function(ok){c.toBlob(ok)})})}
-function shareText(){var d=gather();return(d.n?d.n+"\n":"")+"ActiCheck patient card, made "+fmt(d.ts)+" (version "+d.rv+")\nOpen ActiCheck: "+link()+"\nScan the QR in the image, or tap Scan a case QR and paste:\n"+ST.parts.map(function(p,i){return(ST.parts.length>1?"Part "+(i+1)+":\n":"")+p}).join("\n")}
+function shareText(){var d=gather();return"Case "+CID+"\nActiCheck patient card, made "+fmt(d.ts)+" (version "+d.rv+")\nOpen ActiCheck: "+link()+"\nScan the QR in the image, or tap Scan a case QR and paste:\n"+ST.parts.map(function(p,i){return(ST.parts.length>1?"Part "+(i+1)+":\n":"")+p}).join("\n")}
 function dl(b,n){var l=document.createElement("a");l.href=URL.createObjectURL(b);l.download=n;document.body.appendChild(l);l.click();l.remove()}
 $("qrdl").onclick=function(){if(ST&&ST.parts)cardPng().then(function(b){dl(b,"acticheck-"+fname()+".png")})};
 $("qrwa").onclick=function(){if(!ST||!ST.parts)return;cardPng().then(function(b){var f=new File([b],"acticheck-"+fname()+".png",{type:"image/png"});if(navigator.canShare&&navigator.canShare({files:[f]}))navigator.share({files:[f],title:"ActiCheck patient card",text:shareText()}).catch(function(){});else{dl(b,"acticheck-"+fname()+".png");window.open("https://wa.me/?text="+encodeURIComponent(shareText()),"_blank")}})};
-$("qrpr").onclick=function(){if(!ST||!ST.parts)return;var d=gather();$("pc").innerHTML="<h1>ACTICHECK PATIENT CARD</h1><h2>"+esc(d.n||"Case "+CID)+"</h2><p>"+(d.w?esc(d.w)+" &middot; ":"")+"Case "+CID+" &middot; Made "+esc(fmt(d.ts))+" &middot; version "+d.rv+'</p><div class="pcq">'+ST.parts.map(function(p,i){return"<div>"+CASEQR.svg(p)+(ST.parts.length>1?"<b>Part "+(i+1)+" of "+ST.parts.length+"</b>":"")+"</div>"}).join("")+"</div><p>Scan in ActiCheck, even offline: Scan a case QR.<br>"+esc(link())+"</p><p>Holds symptoms, vitals and findings. Treat as patient data.</p>";window.print()};
+$("qrpr").onclick=function(){if(!ST||!ST.parts)return;var d=gather();$("pc").innerHTML="<h1>ACTICHECK PATIENT CARD</h1><h2>Case "+CID+"</h2><p>Made "+esc(fmt(d.ts))+" &middot; version "+d.rv+'</p><div class="pcq">'+ST.parts.map(function(p,i){return"<div>"+CASEQR.svg(p)+(ST.parts.length>1?"<b>Part "+(i+1)+" of "+ST.parts.length+"</b>":"")+"</div>"}).join("")+"</div><p>Scan in ActiCheck, even offline: Scan a case QR.<br>"+esc(link())+"</p><p>Holds symptoms, vitals and findings. Treat as patient data.</p>";window.print()};
 
 // ---- test result photos (stored on the phone, travel in a full file)
 var DB=null;
@@ -274,8 +293,8 @@ $("phvx").onclick=function(){$("phv").hidden=true};$("phv").onclick=function(e){
 // full file: case plus photos in one file, optionally locked with the PIN
 function blobData(b){return new Promise(function(ok){var r=new FileReader();r.onload=function(){ok(r.result)};r.readAsDataURL(b)})}
 function dataBlob(u){var p=u.split(","),m=/data:([^;]+)/.exec(p[0]),bs=atob(p[1]),n=new Uint8Array(bs.length);for(var i=0;i<bs.length;i++)n[i]=bs.charCodeAt(i);return new Blob([n],{type:m?m[1]:"image/jpeg"})}
-$("qrfull").onclick=function(){if(!ST)return;var d=gather(),pin=$("pinon").checked?$("pin").value:"",cid=CID;if($("pinon").checked&&pin.length<4){$("qrmsg").textContent="Enter a PIN of 4 to 8 digits first.";return}$("qrmsg").textContent="Preparing the full file...";
-phAll(cid).then(function(rs){return Promise.all(rs.map(function(r){return blobData(r.blob).then(function(u){return{id:r.id,l:r.l,t:r.t,u:u}})}))}).then(function(ps){var bun={v:1,fmt:"acticheck-file",c:d,p:ps};return pin?CASEQR.encodeAsync(bun,pin):JSON.stringify(bun)}).then(function(txt){var n="acticheck-"+fname()+".acticheck",f=new File([txt],n,{type:"application/octet-stream"});$("qrmsg").textContent="";
+$("qrfull").onclick=function(){if(!ST)return;var d=gather(),pin=$("pinon").checked?$("pin").value:"",cid=CID;if($("pinon").checked&&pin.length<6){$("qrmsg").textContent="Enter a PIN of 6 to 8 digits first.";return}$("qrmsg").textContent="Preparing the full file...";
+phAll(cid).then(function(rs){return Promise.all(rs.map(function(r){return blobData(r.blob).then(function(u){return{id:r.id,l:r.l,t:r.t,u:u}})}))}).then(function(ps){var bun={v:1,fmt:"acticheck-file",c:shareCopy(d),p:ps};return pin?CASEQR.encodeAsync(bun,pin):JSON.stringify(bun)}).then(function(txt){var n="acticheck-"+fname()+".acticheck",f=new File([txt],n,{type:"application/octet-stream"});$("qrmsg").textContent="";
 if(navigator.canShare&&navigator.canShare({files:[f]}))navigator.share({files:[f],title:"ActiCheck full file",text:"ActiCheck full file for "+(d.n||"a patient")+" with "+ps0(txt)+". Open ActiCheck, go to Patient files, tap Open a full file."}).catch(function(){});else dl(f,n)})};
 function ps0(t){return"photos included"}
 $("fimp").onchange=function(){var f=this.files[0];this.value="";if(!f)return;if(f.size>40*1024*1024){alert("That file is too large to open.");return}var r=new FileReader();r.onload=function(){var t=String(r.result).trim();
@@ -293,27 +312,33 @@ for(var k in s)keys[k]=1;for(var k2 in c)keys[k2]=1;
 var vit=vitals(age,keys);keys["age:"+age]=1;if(dur)keys["dur:"+dur]=1;
 var flags=R.flags.filter(function(f){return f.when.some(function(cl){return all(cl,keys)})});
 var res=[];
+var pool=[];
 R.conditions.forEach(function(d){
 if(d.requires&&!all(d.requires,keys))return;
+if(d.requiresAny&&!d.requiresAny.some(function(x){return keys[x]}))return;
 if(d.excludes&&d.excludes.some(function(x){return keys[x]}))return;
 var sc=d.base||0,hits=[],pts=0;
 for(var k in d.w)if(keys[k]){sc+=d.w[k];pts+=d.w[k];hits.push(R.symptoms[k].toLowerCase())}
 if(d.dur&&dur){if(d.dur.indexOf(dur)>-1){if(pts>=2)sc+=2}else sc-=2}
 (d.bonus||[]).forEach(function(b){if(all(b.if,keys))sc+=b.add});
-if(sc>=R.threshold)res.push({d:d,sc:sc,hits:hits})});
+var miss=Object.keys(d.w).filter(function(k){return d.w[k]>=2&&!keys[k]&&R.symptoms[k]}).sort(function(a,b){return d.w[b]-d.w[a]}).slice(0,3).map(function(k){return R.symptoms[k].toLowerCase()});
+var row={d:d,sc:sc,hits:hits,miss:miss,init:sc>=R.threshold};pool.push(row);if(row.init)res.push(row)});
 res.sort(function(a,b){return b.sc-a.sc});
 var top=res.slice(0,6),max=top.length?top[0].sc:1;
 if(DRY){peek(top,res);return}
-var vh="<h2>Vitals summary</h2>";
-if(vit.length){vh+='<div class="vgrid">';vit.forEach(function(v){vh+='<div class="vc '+v.s+'"><div class="vl">'+v.l+'</div><div class="vv">'+v.v+'</div><div class="vn">'+v.n+'</div></div>'});vh+="</div>"}
-else vh+='<p class="why">No vitals entered. Adding them makes the list more specific.</p>';
+/* Vitals as compact chips: short label, value, and the reading in words (never colour alone). */
+var VS={"Temperature":"T","Pulse":"P","Breathing rate":"RR","Blood pressure":"BP","Oxygen level":"SpO2","Blood sugar":"Sugar"},vh="";
+var VN={"Fast breathing":"fast","Normal range":"normal","Low-normal, watch":"low-normal","High, confirm with repeat test":"high","Within the usual range for age":"normal","Interpret by age and height":"check by age","Choose a unit to interpret":"no unit","BMI not interpreted for children":""};
+if(vit.length)vit.forEach(function(v){var nt=VN.hasOwnProperty(v.n)?VN[v.n]:v.n.toLowerCase(),vv=String(v.v).replace(" /min","").replace(" \u00b0C","\u00b0C").replace(" %","%");vh+='<span class="vch '+(v.s==="ok"||v.s==="info"?"":v.s)+'" aria-label="'+esc(v.l+" "+v.v+(v.n?", "+v.n:""))+'">'+esc((VS[v.l]||v.l)+" "+vv)+(nt?' <span>'+esc(nt)+'</span>':"")+'</span>'});
+else vh='<p class="why">No vitals entered. Adding them makes the list more specific.</p>';
 $("vitals").innerHTML=vh;
-var fh="<h2>Warning signs</h2>";
-if(flags.length)flags.forEach(function(f){fh+='<div class="flag"><b>'+f.name+'</b><span class="why">'+f.msg+'</span></div>'});
-else fh+='<p class="why">None triggered by what you entered. Still check vitals and examine fully.</p>';
-$("flags").innerHTML=fh;
-ST={top:top,adj:{},open:{},dm:{},avail:t,tr:{}};renderDx();
+ST_FLAGS=flags;renderFlags(false);
+var cs={adult:"Adult",child:"Child",infant:"Infant"}[age]||"",ds={short:"under 3 days",mid:"3 to 14 days",long:"over 14 days"}[dur],ns=Object.keys(s).length;
+$("rsum").textContent=[cs,ds,ns+" symptom"+(ns===1?"":"s"),vit.length+" vital"+(vit.length===1?"":"s")].filter(Boolean).join(" \u00b7 ");
+ST={top:top,pool:pool,more:false,adj:{},open:{},dm:{},avail:t,tr:{}};renderDx();
 var need={};top.forEach(function(r){r.d.tests.forEach(function(x){need[x]=1})});flags.forEach(function(f){f.tests.forEach(function(x){need[x]=1})});
+/* Results can be recorded for any available test that touches an illness with at least one matching finding, so a result can bring an illness onto the list. */
+var rec={};for(var k4 in need)rec[k4]=1;pool.forEach(function(r){if(r.sc>0)r.d.tests.forEach(function(x){rec[x]=1})});ST.rec=rec;
 var th="",mh=[];for(var k3 in need){if(t[k3])th+="<li>"+R.tests[k3]+"</li>";else mh.push(R.tests[k3])}
 $("tests").innerHTML=th||"<li>No extra tests needed from your list</li>";ST.need=need;renderTR();
 var m=$("miss");m.hidden=!mh.length;m.textContent="Not available here, consider referral: "+mh.join(", ")+".";
@@ -380,5 +405,5 @@ var WN="1.3";function wnDot(){var s="";try{s=localStorage.getItem("acticheck_wn"
 (function(){var d=document.createElement("div");d.className="wns";d.id="wns";d.hidden=true;d.setAttribute("role","dialog");d.setAttribute("aria-modal","true");d.setAttribute("aria-label","What's new");
 d.innerHTML='<div class="wnc"><small>VERSION '+WN+'</small><h2>What\'s new</h2><div class="wnl"><div><b>Warning pulse and live narrowing</b><span>A double pulse when a danger sign appears, and dots in the wizard that narrow as you tap symptoms.</span></div><div><b>A new welcome and haptics</b><span>A short first-run tour, your tests remembered, and gentle taps on supported phones. Turn haptics off with the button at the top.</span></div><div><b>A demo for everything</b><span>Every exam step and every test now has its own short demo, checked item by item.</span></div><div><b>Quicker and calmer</b><span>Bigger buttons, a Next illness button, and a quiet tick when a case saves. After a few cases the app stops animating transitions.</span></div><div><b>A page for each illness</b><span>Tap an illness to see why it is suggested, its source, the exam with demos, tests and what it can miss.</span></div><div><b>New exam demos</b><span>Every exam demo is redrawn with a full patient, a clear result and step bars you can tap.</span></div><div><b>Sources and review status</b><span>Each illness now shows where it comes from and whether a doctor has reviewed it.</span></div><div><b>What it does not cover</b><span>A plain list of the gaps and what ActiCheck will not guess at.</span></div></div><button class="b b1" id="wnx" type="button">Got it<i>&#8594;</i></button></div>';document.body.appendChild(d);
 $("wn").onclick=function(){d.hidden=false;$("wnx").focus()};$("wnx").onclick=function(){d.hidden=true;try{localStorage.setItem("acticheck_wn",WN)}catch(e){}wnDot();$("wn").focus()};d.addEventListener("click",function(e){if(e.target===d)$("wnx").click()});document.addEventListener("keydown",function(e){if(e.key==="Escape"&&!d.hidden)$("wnx").click()});wnDot();
-if($("replay"))$("replay").onclick=function(){if(window.ActiCheckOnboard)window.ActiCheckOnboard.replay()};if($("verline"))$("verline").textContent="ActiCheck v1.3.1 \u00b7 Rules v"+R.version})();
+if($("replay"))$("replay").onclick=function(){if(window.ActiCheckOnboard)window.ActiCheckOnboard.replay()};if($("verline"))$("verline").textContent="ActiCheck v1.4.0 \u00b7 Rules v"+R.version})();
 })();
