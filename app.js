@@ -39,6 +39,12 @@ $("how").onclick=function(){HOW.open()};
 (function(){var p=document.createElement("option");p.value="";p.disabled=true;p.selected=true;p.textContent="Choose the confirmed diagnosis";$("final").appendChild(p)})();
 R.conditions.map(function(d){return d.n}).concat(["Other or not listed","Not confirmed yet"]).forEach(function(n){var o=document.createElement("option");o.textContent=n;$("final").appendChild(o)});
 function all(clause,keys){return clause.every(function(k){return keys[k]})}
+/* Warning signs: one red card when something fires, first 2 shown, the rest behind Show more. */
+var ST_FLAGS=[];
+function renderFlags(open){var f=ST_FLAGS,h;if(!f.length){$("flags").innerHTML='<p class="rok">No warning signs from what you entered. Still check vitals and examine fully.</p>';return}
+var n=open?f.length:Math.min(2,f.length);h='<div class="rwarn" role="region" aria-label="Warning signs"><h2 class="rwh"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l10 18H2z"/><path d="M12 10v4M12 17.5v.5"/></svg>'+f.length+' warning sign'+(f.length>1?"s":"")+'</h2><ul>'+f.slice(0,n).map(function(x){return'<li><b>'+esc(x.name)+'.</b> '+esc(x.msg)+'</li>'}).join("")+'</ul>'+(f.length>2?'<button class="rwm" type="button" data-fl="'+(open?0:1)+'">'+(open?"Show fewer":"Show "+(f.length-2)+" more")+'</button>':"")+'</div>';$("flags").innerHTML=h}
+$("flags").addEventListener("click",function(e){var b=e.target.closest("[data-fl]");if(b)renderFlags(b.dataset.fl==="1")});
+$("totests").onclick=function(){var c=$("testcard");if(c)c.scrollIntoView({behavior:RM?"auto":"smooth",block:"start"})};
 /* Fixed strength labels (not relative to the top item). Scores are rule points, not probabilities. */
 function strength(s){return s<R.threshold?"Less likely now":s>=8?"Strong match":s>=5?"Possible match":"Weak match"}
 function barW(s){return Math.max(4,Math.min(100,Math.round(Math.max(s,0)/12*100)))}
@@ -91,9 +97,10 @@ b.hidden=!h;b.innerHTML=h?'<div class="ckh">Record test results</div><p class="w
 function renderDx(){
 var ip0=$("illpg");if(ip0&&!ST.page)ip0.hidden=true;
 var all0=shownRows(),CAP=6,extra=Math.max(0,all0.length-CAP),rows=ST.more?all0:all0.slice(0,CAP),h="",found=[];
+var fit=all0.filter(function(x){return x.s>=R.threshold}).length;$("dxcount").textContent=fit+" of "+R.conditions.length+" fit";
 if(!rows.length)h='<p class="why">Not enough to rank anything. Add symptoms or vitals, or consider causes outside these rules.</p>';
 rows.forEach(function(x){var r=x.r,d=r.d,a=ST.adj[d.n]||{},open=false,low=x.s<R.threshold,lab=strength(x.s);
-h+='<div class="dx'+(low?" low":"")+'" data-n="'+d.n+'"><button class="dxh" aria-haspopup="dialog"><span class="top"><span>'+esc(d.n)+'</span><span class="lp">'+lab+'</span></span><span class="cat">'+(d.dnm?'<b class="dnm">Do not miss</b> '+d.cat:d.cat+" · tap to open the page")+'</span></button><div class="bar"><i style="width:'+barW(x.s)+'%"></i></div><div class="why">'+d.why+(r.hits.length?" Matches: "+r.hits.join(", ")+".":"")+esc(missTxt(r))+'</div><div class="src"><span class="'+(/^Pending/.test(d.source||"")?"sp":"")+'">Source: '+esc(/^Pending/.test(d.source||"")?"not added yet":(d.source||"not added yet"))+'</span><b>'+(R.reviewed?"Doctor reviewed":"Doctor review pending")+'</b></div>';var rsn=resn(d.n);if(rsn.t)h+='<div class="why rsn '+(rsn.s>0?"up":rsn.s<0?"dn":"")+'">'+(rsn.s>0?"&#9650; ":rsn.s<0?"&#9660; ":"")+esc(rsn.t)+'</div>';
+h+='<div class="dx'+(low?" low":"")+'" data-n="'+d.n+'"><button class="dxh" aria-haspopup="dialog"><span class="top"><span>'+esc(d.n)+'</span><span class="lp">'+lab+'</span></span><span class="cat">'+(d.dnm?'<b class="dnm">Do not miss</b> '+d.cat:d.cat+" · tap to open the page")+'</span></button><div class="bar"><i style="width:'+barW(x.s)+'%"></i></div><div class="why">'+d.why+'</div>'+(r.hits.length?'<p class="ln"><em>Matches</em>'+esc(r.hits.join(", "))+'</p>':"")+(r.miss&&r.miss.length?'<p class="ln"><em>Not reported</em>'+esc(r.miss.join(", "))+'</p>':"");var rsn=resn(d.n);if(rsn.t)h+='<div class="why rsn '+(rsn.s>0?"up":rsn.s<0?"dn":"")+'">'+(rsn.s>0?"&#9650; ":rsn.s<0?"&#9660; ":"")+esc(rsn.t)+'</div>';
 (R.checks[d.n]||[]).forEach(function(it,i){if(it[3]&&a["e"+i]===1)h+='<div class="flag"><b>Urgent</b><span class="why">'+it[3]+'</span></div>'});
 if(open){h+='<div class="ck"><div class="ckh">Examine</div>';
 (R.checks[d.n]||[]).forEach(function(it,i){h+=item("e"+i,it[0],it[1],a["e"+i],false,d.n)});
@@ -105,7 +112,7 @@ h+='</div>';
 d.tests.forEach(function(t,i){if(a["t"+i]&&ST.tr[t]==null)found.push(d.n+": "+R.tests[t]+" "+(a["t"+i]===1?"positive":"negative"))})});Object.keys(ST.tr).forEach(function(t){var o=R.results[t]&&R.results[t].outs[ST.tr[t]];if(o)found.push("Test result: "+R.tests[t]+" "+o.l)});
 if(extra&&!ST.more)h+='<button class="b b2 dxmore" type="button" data-more="1">Show '+extra+' more possibilit'+(extra>1?"ies":"y")+'</button>';else if(extra)h+='<button class="b b2 dxmore" type="button" data-more="0">Show fewer</button>';
 h+='<details class="lim"><summary>What ActiCheck does not cover</summary>'+((R.gaps||[]).length?'<div class="ckh">Not covered yet</div><ul>'+R.gaps.map(function(g){return"<li>"+esc(g)+"</li>"}).join("")+"</ul>":"")+'<div class="ckh">What it will not guess at</div><ul>'+(R.limits||[]).map(function(g){return"<li>"+esc(g)+"</li>"}).join("")+'</ul></details>';
-if(!R.reviewed)h+='<p class="why" style="margin-top:12px">Rules v'+R.version+' have not been reviewed by a doctor yet. Labels show how well the findings fit these draft rules (strong, possible or weak match), not a probability.</p>';
+if(!R.reviewed)h+='<p class="why" style="margin-top:12px">Rules v'+R.version+' have not been reviewed by a doctor yet. Labels show how well the findings fit these draft rules (strong, possible or weak match), not a probability. Sources and review status are on each illness page.</p>';
 $("dxs").innerHTML=h;updQR();document.querySelectorAll("#dxs .demo").forEach(function(b){ACTI_DEMOS.mount(b,b.dataset.t)});if(last)last.chk=found.join("; ")}
 
 
@@ -319,14 +326,15 @@ var row={d:d,sc:sc,hits:hits,miss:miss,init:sc>=R.threshold};pool.push(row);if(r
 res.sort(function(a,b){return b.sc-a.sc});
 var top=res.slice(0,6),max=top.length?top[0].sc:1;
 if(DRY){peek(top,res);return}
-var vh="<h2>Vitals summary</h2>";
-if(vit.length){vh+='<div class="vgrid">';vit.forEach(function(v){vh+='<div class="vc '+v.s+'"><div class="vl">'+v.l+'</div><div class="vv">'+v.v+'</div><div class="vn">'+v.n+'</div></div>'});vh+="</div>"}
-else vh+='<p class="why">No vitals entered. Adding them makes the list more specific.</p>';
+/* Vitals as compact chips: short label, value, and the reading in words (never colour alone). */
+var VS={"Temperature":"T","Pulse":"P","Breathing rate":"RR","Blood pressure":"BP","Oxygen level":"SpO2","Blood sugar":"Sugar"},vh="";
+var VN={"Fast breathing":"fast","Normal range":"normal","Low-normal, watch":"low-normal","High, confirm with repeat test":"high","Within the usual range for age":"normal","Interpret by age and height":"check by age","Choose a unit to interpret":"no unit","BMI not interpreted for children":""};
+if(vit.length)vit.forEach(function(v){var nt=VN.hasOwnProperty(v.n)?VN[v.n]:v.n.toLowerCase(),vv=String(v.v).replace(" /min","").replace(" \u00b0C","\u00b0C").replace(" %","%");vh+='<span class="vch '+(v.s==="ok"||v.s==="info"?"":v.s)+'" aria-label="'+esc(v.l+" "+v.v+(v.n?", "+v.n:""))+'">'+esc((VS[v.l]||v.l)+" "+vv)+(nt?' <span>'+esc(nt)+'</span>':"")+'</span>'});
+else vh='<p class="why">No vitals entered. Adding them makes the list more specific.</p>';
 $("vitals").innerHTML=vh;
-var fh="<h2>Warning signs</h2>";
-if(flags.length)flags.forEach(function(f){fh+='<div class="flag"><b>'+f.name+'</b><span class="why">'+f.msg+'</span></div>'});
-else fh+='<p class="why">None triggered by what you entered. Still check vitals and examine fully.</p>';
-$("flags").innerHTML=fh;
+ST_FLAGS=flags;renderFlags(false);
+var cs={adult:"Adult",child:"Child",infant:"Infant"}[age]||"",ds={short:"under 3 days",mid:"3 to 14 days",long:"over 14 days"}[dur],ns=Object.keys(s).length;
+$("rsum").textContent=[cs,ds,ns+" symptom"+(ns===1?"":"s"),vit.length+" vital"+(vit.length===1?"":"s")].filter(Boolean).join(" \u00b7 ");
 ST={top:top,pool:pool,more:false,adj:{},open:{},dm:{},avail:t,tr:{}};renderDx();
 var need={};top.forEach(function(r){r.d.tests.forEach(function(x){need[x]=1})});flags.forEach(function(f){f.tests.forEach(function(x){need[x]=1})});
 /* Results can be recorded for any available test that touches an illness with at least one matching finding, so a result can bring an illness onto the list. */

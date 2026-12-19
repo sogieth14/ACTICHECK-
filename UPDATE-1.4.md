@@ -38,6 +38,17 @@ Every new rule, range and wording below is a DRAFT for doctor review, like the r
 - A scanned case arrives named "Case" plus its number, and you can rename it.
 - A PIN lock now needs 6 to 8 digits (was 4 to 8).
 
+## 5. Results screen redesign (answer first)
+- The results screen now opens with a one-line case summary, then warning signs, then the vitals as small chips, then the possibilities. Before, the doctor scrolled past the handover card and a full grid of vitals cards first (the first possibility sat about 2 screens down on a 360 px phone).
+- Warning signs are one red card that only shows when something fires. The first 2 show in full, the rest behind "Show N more". With none, a single line says so.
+- Vitals chips keep the reading in words as well as colour (for example "SpO2 88% very low").
+- Each possibility shows "Matches" and "Not reported" on their own lines. Source and review status moved to the illness page (the footnote under the list says so), which makes each card shorter.
+- "N of 25 fit" next to the Possibilities heading.
+- A bar stays at the bottom of the results: Edit, Hand over (jumps to the QR card) and Tests to do (jumps to the tests). "All files" is a link at the end.
+- Dark mode: the blue link colour now has enough contrast.
+- The illness list, warnings and labels are exactly the same as without the redesign (checked on all 30 cases).
+
 ## Tested
-In the real app in headless Chrome at phone size, with sign-in switched off in a local test copy: 30 patient cases before and after (see before-after-cases.md in the review folder), the full wizard, Show more, opening an illness beyond the first 6, Next illness, the QR code contents, the card image text, the PIN, a scan round trip, and accessibility checks (no WCAG A or AA problems). No script errors.
+In the real app in headless Chrome at phone size, with sign-in switched off in a local test copy: 30 patient cases before and after (see before-after-cases.md in the review folder), the full wizard, Show more, opening an illness beyond the first 6, Next illness, the QR code contents, the card image text, the PIN, a scan round trip, the results screen at 360 and 390 px in light and dark (Edit, Hand over, Tests to do, Show more warnings), and accessibility checks (no WCAG A or AA problems). No script errors.
+Known and unchanged from 1.3.1: on results the page is laid out about 13 px wider than a 360 px screen, so it can move sideways slightly.
 Not tested: a real phone, real sign-in, and printing.
