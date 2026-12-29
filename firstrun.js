@@ -65,7 +65,7 @@ function prepMount(root,ST){var n=0,fin=false;
  function finish(ok,msg){if(fin)return;fin=true;ST.prepDone=true;$("fr-ph").textContent=ok?"Ready to work offline":"Almost ready";$("fr-ps").textContent=msg;if(ok){$("fr-pb").style.width="100%";HP().success()}}
  if(!window.caches||!navigator.serviceWorker||(location.protocol!=="https:"&&location.hostname!=="localhost")){finish(false,"Offline saving works on the secure ActiCheck site. You can keep going.");return}
  function poll(){if(fin||!$("fr-pb"))return;Promise.all(GROUPS.map(function(g){return Promise.all(g[1].map(has)).then(function(r){return r.every(Boolean)})})).then(function(res){var c=0;res.forEach(function(ok,i){var row=$("fr-g"+i);if(row)row.classList.toggle("ok",ok);if(ok)c++});if($("fr-pb"))$("fr-pb").style.width=Math.round(c/GROUPS.length*100)+"%";
-  if(c===GROUPS.length)finish(true,"Everything is saved on this phone. ActiCheck now works without internet.");else if(++n>45)finish(false,"Still saving in the background. Stay online a little longer after you sign in.");else setTimeout(poll,600)})}
+  if(c===GROUPS.length)finish(true,"The app is saved on this phone. ActiCheck now works without internet. The exam videos keep saving while the app is open.");else if(++n>45)finish(false,"Still saving in the background. Stay online a little longer after you sign in.");else setTimeout(poll,600)})}
  poll()}
 window.ACTI_FR={render:function(x,ST){css();return x==="dots"?dotsHTML(ST):x==="tests"?testsHTML(ST):x==="hold"?holdHTML(ST):prepHTML(ST)},mount:function(x,root,ST){if(x==="dots")dotsMount(root,ST);else if(x==="tests")testsMount(root,ST);else if(x==="hold")holdMount(root,ST);else prepMount(root,ST)},testPref:function(){return getPref()}};
 })();
