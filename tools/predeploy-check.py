@@ -8,7 +8,7 @@ ROOT = sys.argv[1] if len(sys.argv) > 1 else "."
 SKIP_DIRS = {".git", "node_modules", "tools", ".github"}
 BINARY = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico", ".zip", ".woff", ".woff2")
 ALLOWED_SUFFIX = ("googleapis.com", "firebaseapp.com", "gstatic.com", "google.com", "firebase.google.com")
-ALLOWED_HOSTS = {"fonts.googleapis.com", "fonts.gstatic.com", "wa.me", "www.w3.org", "github.com", "raw.githubusercontent.com", "cdnjs.cloudflare.com", "ndpc.gov.ng"}
+ALLOWED_HOSTS = {"fonts.googleapis.com", "fonts.gstatic.com", "wa.me", "www.w3.org", "github.com", "raw.githubusercontent.com", "cdnjs.cloudflare.com", "ndpc.gov.ng", "sogieth14.github.io"}
 SECRETS = {
     "Google API key": r"AIza[0-9A-Za-z_\-]{30,}",
     "Private key block": r"-----BEGIN [A-Z ]*PRIVATE KEY-----",
