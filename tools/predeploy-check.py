@@ -7,6 +7,8 @@ import os, re, sys
 ROOT = sys.argv[1] if len(sys.argv) > 1 else "."
 SKIP_DIRS = {".git", "node_modules", "tools", ".github"}
 BINARY = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico", ".zip", ".woff", ".woff2")
+# Bundled Firebase SDK. Exact names only: our own firebase-*.js files must still be scanned.
+VENDOR = {"firebase-app-compat.js", "firebase-auth-compat.js", "firebase-auth.min.js"}
 ALLOWED_SUFFIX = ("googleapis.com", "firebaseapp.com", "gstatic.com", "google.com", "firebase.google.com")
 ALLOWED_HOSTS = {"fonts.googleapis.com", "fonts.gstatic.com", "wa.me", "www.w3.org", "github.com", "raw.githubusercontent.com", "cdnjs.cloudflare.com", "ndpc.gov.ng", "sogieth14.github.io"}
 SECRETS = {
@@ -30,7 +32,7 @@ for d, dirs, files in os.walk(ROOT):
         p = os.path.join(d, f)
         if BAD_NAMES.search(f):
             fails.append(f"Sensitive or debug file would be published: {p}")
-        if f.lower().endswith(BINARY):
+        if f in VENDOR or f.lower().endswith(BINARY):
             continue
         try:
             t = open(p, encoding="utf-8", errors="ignore").read()
